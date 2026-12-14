@@ -135,6 +135,10 @@ html.embed .title .logo{top:16px}
 .mem .bd{font-size:11px;color:var(--gold);font-weight:800}
 .modebtn{display:flex;flex-direction:column;align-items:center;gap:2px}
 .modebtn small{font-size:11px;font-weight:700;opacity:.8}
+.alb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}
+.alb img,.alb .no{width:100%;aspect-ratio:17/10;object-fit:cover;border-radius:8px;border:2px solid #f6efe2;cursor:pointer}
+.alb img.big{grid-column:1/-1}
+.alb .no{display:flex;align-items:center;justify-content:center;background:#0004;border-color:#fff3;color:#fff5;font-weight:800;font-size:22px}
 .zk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .zk .card{height:158px;flex:none}
 .zk .card.unk{filter:brightness(0) opacity(.35)}
@@ -486,6 +490,7 @@ let META=Object.assign({runs:0,wins:0,kills:0,falls:0,ff:0,ascOpen:0,asc:0,ach:{
 ['seen','bond','daily'].forEach(k=>{if(!META[k])META[k]={}});
 if(META.runs>0&&!META.tutDone)META.tutDone=1;
 const saveMeta=()=>ls.set('oshidashi.meta',META);
+if(!META.album){META.album={};if(META.wins>0)META.album.cg_selfie=1}/* 以前の優勝で見た写真はアルバムに入れておく */
 const ASC=['','強敵のHP+20%','普通の敵のHP+10%','敵の攻撃+1','休憩の回復が25%に','最初のゴールド0・もらえるゴールド−20%','最大HP−6でスタート',
   '鬼校長のHP+20%・攻撃+2','敵が1体増えることがある','最初のデッキに「迷い」','敵の攻撃さらに+1'];
 const A=n=>!!run&&(run.asc||0)>=n;
@@ -542,6 +547,12 @@ const MEMBERS={
 };
 const memberOK=k=>!MEMBERS[k].unlock||!!META.ach[MEMBERS[k].unlock.ach];
 const PT=()=>run&&run.partner;
+/* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を優先して選ぶ */
+const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_b'],rin:['cg_rin_a','cg_rin_b'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
+const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
+const ALL_PHOTOS=Object.values(PHOTOS).flat();
+function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};const fresh=pool.filter(x=>!al[x]);
+  const c=fresh.length?fresh:pool;return c[Math.floor(Math.random()*c.length)]}
 const isP=k=>PT()===k;
 
 /* ---------------- お守り ---------------- */
@@ -1378,11 +1389,14 @@ function showEnd(win,snap,spec){
   const sc=scoreOf(win),rk=rankOf(sc),s=run.stats;
   const best=ls.get('oshidashi.best',{score:0});const nb=run.mode!=='daily'&&sc>best.score;if(nb)ls.set('oshidashi.best',{score:sc,floor:run.floorsDone,win,rank:rk});
   const pm=MEMBERS[PT()||'mio'];
+  let photo='cg_sunset',newPhoto=false;
+  if(win){photo=pickPhoto(PT()||'mio');META.album=META.album||{};newPhoto=!META.album[photo];META.album[photo]=1;saveMeta()}
   const reach=(run.mode==='daily'?'今日の放課後：':'')+(win?'鬼校長を倒した！':`${run.pos?run.pos.f+1:1}階で力尽きた`);
   app.innerHTML=`<div class="scr"><div class="panel"><h2>${win?'優勝！':'負けた…'}</h2>
     <p style="text-align:center;font-weight:800">${reach}</p>
-    <img class="cg" src="img/${win?'cg_selfie':'cg_sunset'}.webp" alt="">
-    <p style="text-align:center;font-weight:700;margin-top:-4px">${win?'「やったー！ 優勝だよ、会長！」':'「次は作戦を変えましょう。…まだいけるわね、アカネ？」'}</p>
+    <img class="cg" src="img/${photo}.webp" alt="">
+    ${newPhoto?`<p style="text-align:center;font-weight:800;color:var(--gold);margin:2px 0 0">📸 新しい写真！ アルバム ${Object.keys(META.album).filter(x=>ALL_PHOTOS.includes(x)).length}/${ALL_PHOTOS.length}</p>`:''}
+    <p style="text-align:center;font-weight:700;margin-top:-4px">${win?`「やったー！ 優勝だよ、${PHOTO_CALL[PT()||'mio']}！」`:'「次は作戦を変えましょう。…まだいけるわね、アカネ？」'}</p>
     <div class="rank">${rk}</div><p style="text-align:center;font-weight:800;font-size:18px;color:var(--gold);margin-top:-6px">${clubOf(sc)}</p>
     <p style="text-align:center">スコア ${sc}${nb?' <b style="color:var(--gold)">自己ベスト！</b>':''}</p>
     <div class="rew"><img src="${pm.face}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid ${pm.col}"><div>${pm.n}との絆 +${run.bondGain||0}${run.dailyFirst?'（今日の放課後 初クリア +3）':''}<br><small>累計 ${META.bond[PT()||'mio']||0}　${pm.lines.win&&win?'「'+pm.lines.win+'」':''}</small></div></div>
@@ -1423,6 +1437,10 @@ function showZukan(){
   modal(`<h3>技の図鑑 ${n}/${ids.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">戦闘で一度使うと登録されます。</p>
     <div class="zk">${ids.map(id=>META.seen[id]?cardHtml({id,up:false}):`<div class="card unk ${CARDS[id].k} r${RAR[CARDS[id].r]}">${cardInner({id,up:false})}</div>`).join('')}</div>
     <button onclick="closeModal()">閉じる</button>`)}
+function showAlbum(){const al=META.album||{};
+  modal(`<h3>思い出アルバム ${ALL_PHOTOS.filter(x=>al[x]).length}/${ALL_PHOTOS.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">優勝すると、相棒との写真が増えていきます。</p>
+    ${Object.keys(PHOTOS).map(k=>`<div style="margin-top:8px"><b style="color:${MEMBERS[k].col}">${memberOK(k)||PHOTOS[k].some(x=>al[x])?MEMBERS[k].n:'？？？'}</b><div class="alb">${PHOTOS[k].map(x=>al[x]?`<img src="img/${x}.webp" alt="" loading="lazy" onclick="this.classList.toggle('big')">`:'<div class="no">？</div>').join('')}</div></div>`).join('')}
+    <button onclick="closeModal()">閉じる</button>`)}
 function showAch(){
   modal(`<h3>実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</h3>
    ${ACH.map(a=>`<div class="ach ${META.ach[a.id]?'':'no'}"><span class="i">${META.ach[a.id]?a.ic:'🔒'}</span><div><b>${a.n}</b><br>${a.d}${a.un?`<br><small>→ 技「${CARDS[a.un].n}」が出るように</small>`:''}</div></div>`).join('')}
@@ -1442,14 +1460,14 @@ function showTitle(){
     <div class="btns"><button id="go" class="modebtn">部活をはじめる<small>全10階・鬼校長まで（15〜30分）</small></button>
       <button class="sub modebtn" id="daily" style="${dd&&dd.done?'':'background:#2f5a48'}">今日の放課後${dd&&dd.done?' ✓':''}<small>${dd&&dd.done?'今日はクリア済み（何度でも遊べる）':'全6階・日替わり（5〜10分）'}</small></button>
       ${saved&&saved.ver===1?'<button class="sub" id="cont">つづきから</button>':''}
-      <div style="display:flex;gap:8px"><button class="sub" id="memb" style="flex:1">部員</button><button class="sub" id="zkb" style="flex:1">図鑑 ${Object.keys(META.seen).filter(k=>CARDS[k]&&k!=='mayoi').length}/24</button></div>
+      <div style="display:flex;gap:8px"><button class="sub" id="memb" style="flex:1">部員</button><button class="sub" id="zkb" style="flex:1">図鑑 ${Object.keys(META.seen).filter(k=>CARDS[k]&&k!=='mayoi').length}/24</button><button class="sub" id="albb" style="flex:1">写真 ${ALL_PHOTOS.filter(x=>(META.album||{})[x]).length}/${ALL_PHOTOS.length}</button></div>
       <div style="display:flex;gap:8px"><button class="sub" id="achb" style="flex:1">実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</button><button class="sub" id="how" style="flex:1">遊び方</button></div></div>
     <div class="best">${best?`自己ベスト ${best.score}（${best.rank}）${best.win?' 優勝':` ${best.floor}階まで`}`:'デッキ構築 × マス目タクティクス'}</div>
   </div><div id="modal"></div>`;
   // 最初の3分で面白さを（桜井 #017）：説明画面を挟まず、いきなり1戦目（チュートリアル込み）
   $('#go').onclick=()=>{ac();sfx('win');if(!META.tutDone){newRun('mio','full');showMap()}else showSelect('full')};
   $('#daily').onclick=()=>{ac();sfx('card');showSelect('daily')};
-  $('#memb').onclick=()=>showMembers();$('#zkb').onclick=()=>showZukan();
+  $('#memb').onclick=()=>showMembers();$('#zkb').onclick=()=>showZukan();$('#albb').onclick=()=>showAlbum();
   if($('#cont'))$('#cont').onclick=()=>{ac();run=saved;RNG=Math.random;showMap()};
   $('#how').onclick=()=>showHelp();
   $('#achb').onclick=()=>showAch();

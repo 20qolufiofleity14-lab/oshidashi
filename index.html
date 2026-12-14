@@ -137,7 +137,8 @@ html.embed .title .logo{top:16px}
 .modebtn small{font-size:11px;font-weight:700;opacity:.8}
 .alb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}
 .alb img,.alb .no{width:100%;aspect-ratio:17/10;object-fit:cover;border-radius:8px;border:2px solid #f6efe2;cursor:pointer}
-.alb img.big{grid-column:1/-1}
+.alb img.big,.alb figure.big{grid-column:1/-1}
+.alb figure.big img{aspect-ratio:auto}
 .alb .no{display:flex;align-items:center;justify-content:center;background:#0004;border-color:#fff3;color:#fff5;font-weight:800;font-size:22px}
 .zk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .zk .card{height:158px;flex:none}
@@ -550,7 +551,16 @@ const PT=()=>run&&run.partner;
 /* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
 const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a'],rin:['cg_rin_a','cg_rin_b'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
 const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
-const ALL_PHOTOS=Object.values(PHOTOS).flat();
+/* みんなの写真（全員集合）：全員と優勝で1枚。ほかは季節の月に優勝するともらえる。季節外れでも優勝3回ごとに1枚 */
+const GROUP=[{id:'gp_win',n:'みんなで優勝',hint:'5人全員と、それぞれ優勝する'},
+  {id:'gp_sakura',n:'桜の下で',m:[3,4],hint:'3〜4月に優勝する'},{id:'gp_umi',n:'夏の海',m:[7,8],hint:'7〜8月に優勝する'},
+  {id:'gp_bunka',n:'文化祭',m:[10,11],hint:'10〜11月に優勝する'},{id:'gp_xmas',n:'クリスマス会',m:[12],hint:'12月に優勝する'},
+  {id:'gp_pajama',n:'パジャマ会',m:[1,2],hint:'1〜2月に優勝する'}];
+const ALL_PHOTOS=Object.values(PHOTOS).flat().concat(GROUP.map(g=>g.id));
+function pickGroup(){const al=META.album||{};
+  if(!al.gp_win&&Object.keys(MEMBERS).every(k=>(META.memWins||{})[k]))return GROUP[0];
+  const mo=new Date().getMonth()+1;const g=GROUP.find(g=>g.m&&g.m.includes(mo)&&!al[g.id]);if(g)return g;
+  META.gpTick=(META.gpTick||0)+1;if(META.gpTick%3===0)return GROUP.find(g=>g.m&&!al[g.id])||null;return null}
 function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};const fresh=pool.filter(x=>!al[x]);
   if(fresh.length)return fresh[0];return pool[Math.floor(Math.random()*pool.length)]}
 const isP=k=>PT()===k;
@@ -1390,12 +1400,13 @@ function showEnd(win,snap,spec){
   const best=ls.get('oshidashi.best',{score:0});const nb=run.mode!=='daily'&&sc>best.score;if(nb)ls.set('oshidashi.best',{score:sc,floor:run.floorsDone,win,rank:rk});
   const pm=MEMBERS[PT()||'mio'];
   let photo='cg_sunset',newPhoto=false;
-  if(win){photo=pickPhoto(PT()||'mio');META.album=META.album||{};newPhoto=!META.album[photo];META.album[photo]=1;saveMeta()}
+  let grp=null;
+  if(win){META.album=META.album||{};grp=pickGroup();photo=grp?grp.id:pickPhoto(PT()||'mio');newPhoto=!META.album[photo];META.album[photo]=1;saveMeta()}
   const reach=(run.mode==='daily'?'今日の放課後：':'')+(win?'鬼校長を倒した！':`${run.pos?run.pos.f+1:1}階で力尽きた`);
   app.innerHTML=`<div class="scr"><div class="panel"><h2>${win?'優勝！':'負けた…'}</h2>
     <p style="text-align:center;font-weight:800">${reach}</p>
     <img class="cg" src="img/${photo}.webp" alt="">
-    ${newPhoto?`<p style="text-align:center;font-weight:800;color:var(--gold);margin:2px 0 0">📸 新しい写真！ アルバム ${Object.keys(META.album).filter(x=>ALL_PHOTOS.includes(x)).length}/${ALL_PHOTOS.length}</p>`:''}
+    ${newPhoto?`<p style="text-align:center;font-weight:800;color:var(--gold);margin:2px 0 0">📸 ${grp?`みんなの写真「${grp.n}」が撮れた！`:'新しい写真！'}<br><small>アルバム ${Object.keys(META.album).filter(x=>ALL_PHOTOS.includes(x)).length}/${ALL_PHOTOS.length}</small></p>`:''}
     <p style="text-align:center;font-weight:700;margin-top:-4px">${win?`「やったー！ 優勝だよ、${PHOTO_CALL[PT()||'mio']}！」`:'「次は作戦を変えましょう。…まだいけるわね、アカネ？」'}</p>
     <div class="rank">${rk}</div><p style="text-align:center;font-weight:800;font-size:18px;color:var(--gold);margin-top:-6px">${clubOf(sc)}</p>
     <p style="text-align:center">スコア ${sc}${nb?' <b style="color:var(--gold)">自己ベスト！</b>':''}</p>
@@ -1440,6 +1451,8 @@ function showZukan(){
 function showAlbum(){const al=META.album||{};
   modal(`<h3>思い出アルバム ${ALL_PHOTOS.filter(x=>al[x]).length}/${ALL_PHOTOS.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">優勝すると、相棒との写真が増えていきます。</p>
     ${Object.keys(PHOTOS).map(k=>`<div style="margin-top:8px"><b style="color:${MEMBERS[k].col}">${memberOK(k)||PHOTOS[k].some(x=>al[x])?MEMBERS[k].n:'？？？'}</b><div class="alb">${PHOTOS[k].map(x=>al[x]?`<img src="img/${x}.webp" alt="" loading="lazy" onclick="this.classList.toggle('big')">`:'<div class="no">？</div>').join('')}</div></div>`).join('')}
+    <div style="margin-top:12px"><b style="color:var(--gold)">みんなの写真</b><div class="alb">${GROUP.map(g=>al[g.id]?`<figure style="margin:0"><img src="img/${g.id}.webp" alt="" loading="lazy" onclick="this.parentNode.classList.toggle('big')"><figcaption style="font-size:12px;text-align:center">${g.n}</figcaption></figure>`:`<div class="no" style="font-size:12px;padding:6px;text-align:center;line-height:1.4">🔒<br>${g.hint}</div>`).join('')}</div>
+    <p style="font-size:11px;color:var(--muted);margin:4px 0 0">季節の写真は、季節外れでも優勝3回ごとに1枚もらえます。</p></div>
     <button onclick="closeModal()">閉じる</button>`)}
 function showAch(){
   modal(`<h3>実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</h3>

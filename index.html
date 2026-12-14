@@ -551,16 +551,23 @@ const PT=()=>run&&run.partner;
 /* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
 const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a'],rin:['cg_rin_a','cg_rin_b'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
 const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
-/* みんなの写真（全員集合）：全員と優勝で1枚。ほかは季節の月に優勝するともらえる。季節外れでも優勝3回ごとに1枚 */
-const GROUP=[{id:'gp_win',n:'みんなで優勝',hint:'5人全員と、それぞれ優勝する'},
-  {id:'gp_sakura',n:'桜の下で',m:[3,4],hint:'3〜4月に優勝する'},{id:'gp_umi',n:'夏の海',m:[7,8],hint:'7〜8月に優勝する'},
-  {id:'gp_bunka',n:'文化祭',m:[10,11],hint:'10〜11月に優勝する'},{id:'gp_xmas',n:'クリスマス会',m:[12],hint:'12月に優勝する'},
-  {id:'gp_pajama',n:'パジャマ会',m:[1,2],hint:'1〜2月に優勝する'}];
+/* みんなの写真（全員集合）：テーマごと。最初の「優勝」は全員と優勝でもらえる。ほかはテーマの月に優勝するともらえ、季節外れでも優勝3回ごとに1枚 */
+const PTHEMES=[
+  {n:'みんなで優勝',hint:'5人全員と、それぞれ優勝する（2枚目からは優勝3回ごと）',ids:['gp_win','gp_win2','gp_win3','gp_win4']},
+  {n:'桜と卒業式',m:[3,4],hint:'3〜4月に優勝する',ids:['gp_sakura','gp_sakura2','gp_sakura3','gp_sakura4']},
+  {n:'放課後と勉強会',m:[5,6],hint:'5〜6月に優勝する',ids:['gp_houkago1','gp_benkyo1','gp_benkyo2']},
+  {n:'夏の海',m:[7,8],hint:'7〜8月に優勝する',ids:['gp_umi','gp_umi2','gp_umi3','gp_umi4','gp_umi5']},
+  {n:'夏祭りと花火',m:[7,8],hint:'7〜8月に優勝する',ids:['gp_natsu1','gp_natsu2']},
+  {n:'体育祭と星空',m:[9],hint:'9月に優勝する',ids:['gp_taiiku1','gp_taiiku2','gp_taiiku3','gp_hoshi1']},
+  {n:'文化祭',m:[10,11],hint:'10〜11月に優勝する',ids:['gp_bunka','gp_bunka2','gp_bunka3']},
+  {n:'クリスマスと冬',m:[12],hint:'12月に優勝する',ids:['gp_xmas','gp_xmas2','gp_xmas3','gp_xmas4','gp_fuyu1']},
+  {n:'お正月とパジャマ会',m:[1,2],hint:'1〜2月に優勝する',ids:['gp_hatsu1','gp_pajama','gp_pajama2','gp_dress1']}];
+const GROUP=PTHEMES.flatMap(t=>t.ids.map(id=>({id,n:t.n,m:t.m,hint:t.hint})));
 const ALL_PHOTOS=Object.values(PHOTOS).flat().concat(GROUP.map(g=>g.id));
 function pickGroup(){const al=META.album||{};
   if(!al.gp_win&&Object.keys(MEMBERS).every(k=>(META.memWins||{})[k]))return GROUP[0];
   const mo=new Date().getMonth()+1;const g=GROUP.find(g=>g.m&&g.m.includes(mo)&&!al[g.id]);if(g)return g;
-  META.gpTick=(META.gpTick||0)+1;if(META.gpTick%3===0)return GROUP.find(g=>g.m&&!al[g.id])||null;return null}
+  META.gpTick=(META.gpTick||0)+1;if(META.gpTick%3===0)return GROUP.find(g=>g.id!=='gp_win'&&!al[g.id])||null;return null}
 function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};const fresh=pool.filter(x=>!al[x]);
   if(fresh.length)return fresh[0];return pool[Math.floor(Math.random()*pool.length)]}
 const isP=k=>PT()===k;
@@ -1451,8 +1458,8 @@ function showZukan(){
 function showAlbum(){const al=META.album||{};
   modal(`<h3>思い出アルバム ${ALL_PHOTOS.filter(x=>al[x]).length}/${ALL_PHOTOS.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">優勝すると、相棒との写真が増えていきます。</p>
     ${Object.keys(PHOTOS).map(k=>`<div style="margin-top:8px"><b style="color:${MEMBERS[k].col}">${memberOK(k)||PHOTOS[k].some(x=>al[x])?MEMBERS[k].n:'？？？'}</b><div class="alb">${PHOTOS[k].map(x=>al[x]?`<img src="img/${x}.webp" alt="" loading="lazy" onclick="this.classList.toggle('big')">`:'<div class="no">？</div>').join('')}</div></div>`).join('')}
-    <div style="margin-top:12px"><b style="color:var(--gold)">みんなの写真</b><div class="alb">${GROUP.map(g=>al[g.id]?`<figure style="margin:0"><img src="img/${g.id}.webp" alt="" loading="lazy" onclick="this.parentNode.classList.toggle('big')"><figcaption style="font-size:12px;text-align:center">${g.n}</figcaption></figure>`:`<div class="no" style="font-size:12px;padding:6px;text-align:center;line-height:1.4">🔒<br>${g.hint}</div>`).join('')}</div>
-    <p style="font-size:11px;color:var(--muted);margin:4px 0 0">季節の写真は、季節外れでも優勝3回ごとに1枚もらえます。</p></div>
+    <div style="margin-top:12px"><b style="color:var(--gold)">みんなの写真 ${GROUP.filter(g=>al[g.id]).length}/${GROUP.length}</b>${PTHEMES.map(t=>`<div style="margin-top:6px"><small style="font-weight:800">${t.n}</small>　<small style="color:var(--muted)">${t.hint}</small><div class="alb">${t.ids.map(id=>al[id]?`<img src="img/${id}.webp" alt="" loading="lazy" onclick="this.classList.toggle('big')">`:'<div class="no">？</div>').join('')}</div></div>`).join('')}</div>
+    <p style="font-size:11px;color:var(--muted);margin:4px 0 0">季節の写真は、季節外れでも優勝3回ごとに1枚もらえます。</p>
     <button onclick="closeModal()">閉じる</button>`)}
 function showAch(){
   modal(`<h3>実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</h3>

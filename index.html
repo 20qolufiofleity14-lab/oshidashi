@@ -253,6 +253,13 @@ html.embed .title .logo{top:16px}
 @keyframes ssr{to{--ang:360deg}}
 .card .art{position:absolute;left:0;right:0;top:0;height:92px;background:radial-gradient(circle at 50% 55%,#fff 0,var(--cw) 75%),var(--cw);overflow:hidden}
 .card.rSSR .art{background:radial-gradient(circle at 50% 55%,#fff 0,rgba(255,214,120,.45) 60%,rgba(255,140,190,.4) 100%)}
+.card .art img.evart{width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%);filter:none}
+.card.ev{box-shadow:0 0 0 2px #ff9ec4,0 0 12px #ff6f9c88}
+.card.evg{box-shadow:0 0 0 2px #ffd23f,0 0 16px #ffd23fcc;animation:evg 2.4s ease-in-out infinite}
+@keyframes evg{50%{box-shadow:0 0 0 2px #fff6c2,0 0 22px #ffd23f}}
+.evbox{border-radius:16px;padding:12px;margin:8px 0;color:#fff;background:linear-gradient(120deg,#ff6f9c,#b07bff 55%,#5fb6ff);box-shadow:0 6px 18px #ff6f9c55}
+.evbox img{width:100%;border-radius:10px;border:2px solid #fff;display:block;margin:6px 0}
+.evbox .t{display:flex;gap:8px}.evbox .t button{flex:1;margin:0}
 .card .art img{position:absolute;left:50%;top:50%;width:118%;height:118%;object-fit:contain;transform:translate(-50%,-46%);filter:drop-shadow(0 2px 0 rgba(0,0,0,.18))}
 .card .em{position:absolute;right:3px;bottom:2px;font-family:var(--mincho);font-weight:800;font-size:15px;line-height:1;color:#fff;background:var(--ck);border-radius:5px;padding:2px 3px;box-shadow:0 1px 0 #0006}
 .card .rar{position:absolute;left:3px;bottom:2px;font-size:9px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--rf),#3a2418);padding:1px 5px;border-radius:4px;letter-spacing:.05em}
@@ -478,7 +485,7 @@ const GLYPH={tsuki:'突',kamae:'構',fumikomi:'歩',taiatari:'体',harite:'張',
 const KIND={atk:'攻',def:'守',skl:'技'};
 const RAR={s:'N',c:'R',u:'SR',r:'SSR',x:'N'};
 const rarOf=c=>RAR[CARDS[c.id].r]||'N';
-function cardInner(c){const d=CARDS[c.id];const k=ccost(c);const art=c.id==='mayoi'?'':`<img src="img/c_${c.id}.webp" alt="" loading="lazy">`;
+function cardInner(c){const d=CARDS[c.id];const k=ccost(c);const sk=skinOf(c.id);const art=c.id==='mayoi'?'':sk?`<img class="evart" src="img/${sk.art}.webp" alt="" loading="lazy">`:`<img src="img/c_${c.id}.webp" alt="" loading="lazy">`;
   return `<div class="cc">${k>=99?'×':k}</div><div class="ct">${KIND[d.k]}</div><div class="art">${art}<span class="rar">${rarOf(c)}</span><span class="em">${GLYPH[c.id]||'？'}</span></div><div class="cn">${cname(c)}</div><div class="tx">${ctext(c)}</div>`}
 const cv=c=>{const d=CARDS[c.id];return c.up?Object.assign({},d.v,d.u):d.v};
 const ccost=c=>{const v=cv(c);return v.c!=null?v.c:CARDS[c.id].c};
@@ -495,6 +502,26 @@ if(!META.album){META.album={};if(META.wins>0)META.album.cg_selfie=1}/* 以前の
 const ASC=['','強敵のHP+20%','普通の敵のHP+10%','敵の攻撃+1','休憩の回復が25%に','最初のゴールド0・もらえるゴールド−20%','最大HP−6でスタート',
   '鬼校長のHP+20%・攻撃+2','敵が1体増えることがある','最初のデッキに「迷い」','敵の攻撃さらに+1'];
 const A=n=>!!run&&(run.asc||0)>=n;
+/* 毎月イベント：その月だけ遊べる高難度の8階。「ふつう」（本気度5相当）クリアでカードの特別絵柄、
+   「激ムズ」（本気度10相当）クリアでその絵柄が金のキラ枠に。絵柄は図鑑でカードをタップして切り替え */
+const MEVENTS={
+  1:{n:'初詣の大勝負',art:'gp_hatsu1',card:'konshin',tx:'振袖でおみくじ大吉をつかみ取れ'},
+  2:{n:'冬のドレスパーティー',art:'gp_dress1',card:'renda',tx:'舞踏会で鬼を連撃で押し出せ'},
+  3:{n:'卒業式の約束',art:'gp_sakura3',card:'seoi',tx:'先輩を笑顔で送り出す最後の稽古'},
+  4:{n:'桜まつり防衛戦',art:'gp_sakura',card:'iwaotoshi',tx:'お花見の席を鬼から守り抜け'},
+  5:{n:'放課後の秘密特訓',art:'gp_houkago1',card:'shippu',tx:'5月の風に乗って駆け抜けろ'},
+  6:{n:'テスト前夜の勉強会',art:'gp_benkyo1',card:'yochi',tx:'鬼の動きは全部ノートに書いてある'},
+  7:{n:'真夏のビーチ決戦',art:'gp_umi3',card:'tsunami',tx:'大波ごと海へ押し流せ'},
+  8:{n:'夏祭りと花火の夜',art:'gp_natsu2',card:'fukitobashi',tx:'屋台を荒らす鬼を夜空へ吹き飛ばせ'},
+  9:{n:'体育祭リレー',art:'gp_taiiku1',card:'taiatari',tx:'バトンをつないで体当たり'},
+  10:{n:'文化祭の出し物バトル',art:'gp_bunka2',card:'kairiki',tx:'ステージの主役は渡さない'},
+  11:{n:'星空の天体観測',art:'gp_hoshi1',card:'otoshiana',tx:'流れ星の数だけ穴に落とせ'},
+  12:{n:'聖夜のクリスマス会',art:'gp_xmas3',card:'teppeki',tx:'プレゼントを鉄壁で守り抜け'}};
+const EV_PCARD={mio:'shouha'};
+const EV_TIER={norm:{n:'ふつう',asc:5},hard:{n:'激ムズ',asc:10}};
+const monthKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)};
+const curEvent=()=>MEVENTS[new Date().getMonth()+1];
+const skinOf=id=>{const sk=(META.skins||{})[id];return sk&&!(META.skinOff||{})[id]?sk:null};
 const ACH=[
   {id:'fall1',ic:'🕳️',n:'はじめての穴',d:'敵を穴に落とす'},
   {id:'falls5',ic:'⛳',n:'穴の名人',d:'1回の挑戦で5体を穴に落とす',un:'otoshiana'},
@@ -549,7 +576,7 @@ const MEMBERS={
 const memberOK=k=>!MEMBERS[k].unlock||!!META.ach[MEMBERS[k].unlock.ach];
 const PT=()=>run&&run.partner;
 /* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
-const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c'],rin:['cg_rin_a','cg_rin_b','cg_rin_c'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
+const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c','cg_mio_sakura','cg_mio_benkyo','cg_mio_taiiku','cg_mio_umi','cg_mio_natsu','cg_mio_yuuhi','cg_mio_aki','cg_mio_xmas','cg_mio_pajama'],rin:['cg_rin_a','cg_rin_b','cg_rin_c'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
 const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
 /* みんなの写真（全員集合）：テーマごと。最初の「優勝」は全員と優勝でもらえる。ほかはテーマの月に優勝するともらえ、季節外れでも優勝3回ごとに1枚 */
 const PTHEMES=[
@@ -570,7 +597,11 @@ function pickGroup(){const al=META.album||{};
   if(!al.gp_win&&Object.keys(MEMBERS).every(k=>(META.memWins||{})[k]))return GROUP[0];
   const mo=new Date().getMonth()+1;const g=GROUP.find(g=>g.m&&g.m.includes(mo)&&!al[g.id]);if(g)return g;
   META.gpTick=(META.gpTick||0)+1;if(META.gpTick%3===0)return GROUP.find(g=>g.id!=='gp_win'&&!al[g.id])||null;return null}
-function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};const fresh=pool.filter(x=>!al[x]);
+/* 季節の相棒写真：その月に優勝すると先にもらえる */
+const SEASON_PH={1:['cg_mio_pajama'],2:['cg_mio_pajama'],3:['cg_mio_sakura'],4:['cg_mio_sakura'],5:['cg_mio_benkyo'],6:['cg_mio_taiiku'],7:['cg_mio_umi'],8:['cg_mio_natsu'],9:['cg_mio_yuuhi'],10:['cg_mio_aki'],11:['cg_mio_aki'],12:['cg_mio_xmas']};
+function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};
+  const ss=(SEASON_PH[new Date().getMonth()+1]||[]).find(x=>pool.includes(x)&&!al[x]);if(ss)return ss;
+  const fresh=pool.filter(x=>!al[x]);
   if(fresh.length)return fresh[0];const bn=BONUS.find(b=>b.p.includes(k)&&!al[b.id]);if(bn)return bn.id;return pool[Math.floor(Math.random()*pool.length)]}
 const isP=k=>PT()===k;
 
@@ -604,12 +635,12 @@ const EN={
 /* =====================================================================
    ラン（1回の挑戦）
    ===================================================================== */
-function newRun(partner='mio',mode='full'){
-  const asc=mode==='daily'?0:Math.min(META.asc||0,META.ascOpen||0);
-  if(mode==='daily'){const k=todayKey();let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))|0;RNG=seeded(h)}else RNG=Math.random;
-  run={hp:P['初期HP'],maxHp:P['初期HP'],gold:50,deck:STARTER.map(id=>({id,up:false})),relics:['mawashi'],asc,newAch:[],partner,mode,day:mode==='daily'?todayKey():null,
+function newRun(partner='mio',mode='full',tier){
+  const asc=mode==='daily'?0:mode==='event'?EV_TIER[tier||'norm'].asc:Math.min(META.asc||0,META.ascOpen||0);
+  if(mode==='daily'||mode==='event'){const k=mode==='daily'?todayKey():'ev'+monthKey()+tier;let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))|0;RNG=seeded(h)}else RNG=Math.random;
+  run={hp:P['初期HP'],maxHp:P['初期HP'],gold:50,deck:STARTER.map(id=>({id,up:false})),relics:['mawashi'],asc,newAch:[],partner,mode,tier:mode==='event'?(tier||'norm'):null,ev:mode==='event'?monthKey():null,day:mode==='daily'?todayKey():null,
     map:null,pos:null,stats:{kills:0,falls:0,ff:0,maxColl:0,turns:0,maxChain:0},retries:0,floorsDone:0,ver:1};
-  run.map=genMap(mode==='daily'?6:P['階の数']);
+  run.map=genMap(mode==='daily'?6:mode==='event'?8:P['階の数']);
   // 相棒の技を1枚デッキへ
   const pc=MEMBERS[partner].cards.filter(cardOK);if(pc.length)run.deck.push({id:pick(pc),up:false});
   if(A(5))run.gold=0;
@@ -1256,7 +1287,7 @@ function hudUpdate(){
 function modal(html){const m=$('#modal');m.innerHTML=`<div class="box">${html}</div>`;m.classList.add('on');m.onclick=e=>{if(e.target===m)closeModal()}}
 function closeModal(){const m=$('#modal');if(m){m.classList.remove('on');m.innerHTML=''}}
 window.closeModal=closeModal;
-function cardHtml(c,extra=''){const d=CARDS[c.id];return`<div class="card ${d.k} r${rarOf(c)} ${c.up?'up':''}" ${extra}>${cardInner(c)}</div>`}
+function cardHtml(c,extra=''){const d=CARDS[c.id];const sk=skinOf(c.id);return`<div class="card ${d.k} r${rarOf(c)} ${c.up?'up':''} ${sk?'ev'+(sk.gold?' evg':''):''}" ${extra}>${cardInner(c)}</div>`}
 function showDeck(){modal(`<h3>デッキ（${run.deck.length}枚）</h3><div class="list">${run.deck.map(c=>cardHtml(c)).join('')}</div><button onclick="closeModal()">閉じる</button>`)}
 function showPiles(){modal(`<h3>山札 ${B.drawP.length}枚（順番は秘密）</h3><div class="list">${B.drawP.slice().sort((a,b)=>a.id<b.id?-1:1).map(c=>cardHtml(c)).join('')||'<p>なし</p>'}</div>
   <h3>捨て札 ${B.disc.length}枚</h3><div class="list">${B.disc.map(c=>cardHtml(c)).join('')||'<p>なし</p>'}</div><button onclick="closeModal()">閉じる</button>`)}
@@ -1401,8 +1432,18 @@ function showEnd(win,snap,spec){
     if(run.mode==='daily'){const d=META.daily[run.day]||{};const first=win&&!d.done;
       META.daily[run.day]={done:d.done||win,score:Math.max(d.score||0,scoreOf(win))};
       if(first){run.dailyFirst=1;META.bond[pk]+=3;if(Object.values(META.daily).filter(x=>x.done).length>=3)ach('daily3')}}
-    if(win&&run.mode!=='daily'){META.wins++;ach('win1');if(run.asc>=5)ach('asc5');if(run.asc>=10)ach('asc10');if(run.deck.length<=8)ach('thin');
-      if((run.asc||0)>=(META.ascOpen||0)&&META.ascOpen<10){META.ascOpen=(run.asc||0)+1;META.asc=META.ascOpen;run.ascUp=META.ascOpen}}
+    if(run.mode==='event'&&win){const e=MEVENTS[+run.ev.split('-')[1]];META.skins=META.skins||{};META.events=META.events||{};
+      const r=META.events[run.ev]||{};const had=META.skins[e.card];
+      r[run.tier]=1;META.events[run.ev]=r;
+      META.skins[e.card]={art:e.art,gold:!!(r.hard||(had&&had.gold&&had.art===e.art))};
+      if(!had||had.art!==e.art||(run.tier==='hard'&&!had.gold))run.evReward={e,gold:run.tier==='hard'};
+      META.album=META.album||{};META.album[e.art]=1;
+      /* 相棒の季節写真がある月は、その相棒のカードにも特別絵柄（ミオ→掌波） */
+      const pk2=PT()||'mio',pc=EV_PCARD[pk2],ph=(SEASON_PH[+run.ev.split('-')[1]]||[]).find(x=>(PHOTOS[pk2]||[]).includes(x));
+      if(pc&&ph){const h2=META.skins[pc];const g2=run.tier==='hard'||!!(h2&&h2.gold&&h2.art===ph);META.skins[pc]={art:ph,gold:g2};META.album[ph]=1;
+        if(!h2||h2.art!==ph||(g2&&!h2.gold))run.evReward2={card:pc,gold:g2}}}
+    if(win&&run.mode!=='daily'){META.wins++;ach('win1');if(run.mode!=='event'&&run.asc>=5)ach('asc5');if(run.mode!=='event'&&run.asc>=10)ach('asc10');if(run.deck.length<=8)ach('thin');
+      if(run.mode!=='event'&&(run.asc||0)>=(META.ascOpen||0)&&META.ascOpen<10){META.ascOpen=(run.asc||0)+1;META.asc=META.ascOpen;run.ascUp=META.ascOpen}}
     if(META.kills>=100)ach('kills100');saveMeta()}
   const na=(run.newAch||[]).map(id=>ACH.find(a=>a.id===id));
   const sc=scoreOf(win),rk=rankOf(sc),s=run.stats;
@@ -1411,7 +1452,7 @@ function showEnd(win,snap,spec){
   let photo='cg_sunset',newPhoto=false;
   let grp=null;
   if(win){META.album=META.album||{};grp=pickGroup();photo=grp?grp.id:pickPhoto(PT()||'mio');newPhoto=!META.album[photo];META.album[photo]=1;saveMeta()}
-  const reach=(run.mode==='daily'?'今日の放課後：':'')+(win?'鬼校長を倒した！':`${run.pos?run.pos.f+1:1}階で力尽きた`);
+  const reach=(run.mode==='daily'?'今日の放課後：':run.mode==='event'?`${MEVENTS[+run.ev.split('-')[1]].n}（${EV_TIER[run.tier].n}）：`:'')+(win?'鬼校長を倒した！':`${run.pos?run.pos.f+1:1}階で力尽きた`);
   app.innerHTML=`<div class="scr"><div class="panel"><h2>${win?'優勝！':'負けた…'}</h2>
     <p style="text-align:center;font-weight:800">${reach}</p>
     <img class="cg" src="img/${photo}.webp" alt="">
@@ -1420,6 +1461,7 @@ function showEnd(win,snap,spec){
     <div class="rank">${rk}</div><p style="text-align:center;font-weight:800;font-size:18px;color:var(--gold);margin-top:-6px">${clubOf(sc)}</p>
     <p style="text-align:center">スコア ${sc}${nb?' <b style="color:var(--gold)">自己ベスト！</b>':''}</p>
     <div class="rew"><img src="${pm.face}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid ${pm.col}"><div>${pm.n}との絆 +${run.bondGain||0}${run.dailyFirst?'（今日の放課後 初クリア +3）':''}<br><small>累計 ${META.bond[PT()||'mio']||0}　${pm.lines.win&&win?'「'+pm.lines.win+'」':''}</small></div></div>
+ ${run.evReward?`<div class="evbox"><b>🎀 イベントクリア！ 「${CARDS[run.evReward.e.card].n}」に${run.evReward.gold?'金のキラ枠':'特別絵柄'}がついた！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward.e.card,up:false})}</div>${run.evReward2?`<b>💜 ${MEMBERS[PT()].n}と組んだので「${CARDS[run.evReward2.card].n}」も特別絵柄に！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward2.card,up:false})}</div>`:''}<small>図鑑でカードをタップすると、元の絵柄に戻せます。</small></div>`:''}
     ${run.ascUp?`<div class="rew" style="background:#4a1d10">🔥 本気度${run.ascUp}が解放された！（${ASC[run.ascUp]}）</div>`:''}
     ${na.length?`<div class="stats"><b>今回の実績</b><br>${na.map(a=>`${a.ic} ${a.n}${a.un?`（技「${CARDS[a.un].n}」解放）`:''}`).join('<br>')}</div>`:''}
     <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>やり直し ${run.retries}回</div>
@@ -1433,14 +1475,20 @@ function showEnd(win,snap,spec){
 function memberCard(k,sel){const m=MEMBERS[k];const ok=memberOK(k);
   return `<button class="mem ${ok?'':'lock'}" data-k="${k}" style="--mc:${m.col}"><img src="${m.face}" alt=""><div><b>${ok?m.n:'？？？'}</b> <span style="font-size:12px;color:${m.col};font-weight:800">${m.role}</span>
    <small>${ok?m.perk:'解放条件：'+m.unlock.tx}</small>${ok?`<span class="bd">絆 ${META.bond[k]||0}${META.memWins&&META.memWins[k]?'　🏆':''}</span>`:''}</div></button>`}
-function showSelect(mode){
-  B=null;
-  app.innerHTML=`<div class="scr"><div class="panel"><h2 style="font-size:24px">${mode==='daily'?'今日の放課後':'相棒を選ぶ'}</h2>
-    <p style="text-align:center;font-size:13px;color:var(--muted)">${mode==='daily'?'今日だけの6階。毎日同じ盤面で、初クリアで絆+3。':'選んだ部員の技が出やすくなり、固有の力が付きます。'}</p>
+let SEL_TIER='norm';
+function evBox(){const e=curEvent(),r=(META.events||{})[monthKey()]||{},m=new Date().getMonth()+1,nx=MEVENTS[m%12+1];
+  return `<div class="evbox"><b>🎀 ${m}月のイベント「${e.n}」</b><br><small>${e.tx}。クリアで「${CARDS[e.card].n}」が特別絵柄に（激ムズは金のキラ枠）。ミオと組むと「掌波」も</small>
+    <img src="img/${e.art}.webp" alt="">
+    <div class="t">${Object.entries(EV_TIER).map(([k,t])=>`<button class="sub" data-evt="${k}" style="background:${k==='hard'?'#5a1838':'#fff3'};border:2px solid #fff">${t.n}${r[k]?' ✓':''}<small style="display:block;font-size:11px">本気度${t.asc}相当</small></button>`).join('')}</div>
+    <small style="opacity:.85">来月：${nx.n}</small></div>`}
+function showSelect(mode,tier){
+  B=null;if(tier)SEL_TIER=tier;const ev=curEvent();
+  app.innerHTML=`<div class="scr"><div class="panel"><h2 style="font-size:24px">${mode==='daily'?'今日の放課後':mode==='event'?`🎀 ${ev.n}`:'相棒を選ぶ'}</h2>
+    <p style="text-align:center;font-size:13px;color:var(--muted)">${mode==='daily'?'今日だけの6階。毎日同じ盤面で、初クリアで絆+3。':mode==='event'?`今月だけの8階・${EV_TIER[SEL_TIER].n}（本気度${EV_TIER[SEL_TIER].asc}相当）。相棒を選んでね。`:'選んだ部員の技が出やすくなり、固有の力が付きます。'}</p>
     ${Object.keys(MEMBERS).map(k=>memberCard(k)).join('')}
     <button class="sub" id="back">もどる</button></div></div><div id="modal"></div>`;
   document.querySelectorAll('.mem').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(!memberOK(k)){sfx('bad');return}
-    ac();sfx('win');newRun(k,mode);showMap()});
+    ac();sfx('win');newRun(k,mode,mode==='event'?SEL_TIER:undefined);showMap()});
   $('#back').onclick=()=>showTitle();
 }
 function showMembers(){
@@ -1455,8 +1503,10 @@ function showMembers(){
 function showZukan(){
   const ids=Object.keys(CARDS).filter(k=>k!=='mayoi');const n=ids.filter(k=>META.seen[k]).length;
   modal(`<h3>技の図鑑 ${n}/${ids.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">戦闘で一度使うと登録されます。</p>
-    <div class="zk">${ids.map(id=>META.seen[id]?cardHtml({id,up:false}):`<div class="card unk ${CARDS[id].k} r${RAR[CARDS[id].r]}">${cardInner({id,up:false})}</div>`).join('')}</div>
-    <button onclick="closeModal()">閉じる</button>`)}
+    ${Object.keys(META.skins||{}).length?'<p style="font-size:12px;color:#ff9ec4;margin:4px 0 0">🎀 イベント絵柄のカードはタップで絵柄を切り替え</p>':''}
+    <div class="zk">${ids.map(id=>META.seen[id]||(META.skins||{})[id]?cardHtml({id,up:false},(META.skins||{})[id]?`data-sk="${id}"`:''):`<div class="card unk ${CARDS[id].k} r${RAR[CARDS[id].r]}">${cardInner({id,up:false})}</div>`).join('')}</div>
+    <button onclick="closeModal()">閉じる</button>`);
+  document.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>{const id=el.dataset.sk;META.skinOff=META.skinOff||{};META.skinOff[id]=!META.skinOff[id];saveMeta();sfx('card');showZukan()})}
 function showAlbum(){const al=META.album||{};
   modal(`<h3>思い出アルバム ${ALL_PHOTOS.filter(x=>al[x]).length}/${ALL_PHOTOS.length}</h3><p style="font-size:12px;color:var(--muted);margin:0">優勝すると、相棒との写真が増えていきます。</p>
     ${Object.keys(PHOTOS).map(k=>`<div style="margin-top:8px"><b style="color:${MEMBERS[k].col}">${memberOK(k)||PHOTOS[k].some(x=>al[x])?MEMBERS[k].n:'？？？'}</b><div class="alb">${PHOTOS[k].map(x=>al[x]?`<img src="img/${x}.webp" alt="" loading="lazy" onclick="this.classList.toggle('big')">`:'<div class="no">？</div>').join('')}</div></div>`).join('')}
@@ -1482,6 +1532,7 @@ function showTitle(){
     ${META.ascOpen?`<div class="asc"><button class="sub" id="am">−</button><span>本気度 <span id="av">${META.asc}</span>　<small id="ad" style="color:var(--muted);font-weight:600"></small></span><button class="sub" id="ap">＋</button></div>`:'<div class="best">優勝すると「本気度」が解放される</div>'}
     <div class="btns"><button id="go" class="modebtn">部活をはじめる<small>全10階・鬼校長まで（15〜30分）</small></button>
       <button class="sub modebtn" id="daily" style="${dd&&dd.done?'':'background:#2f5a48'}">今日の放課後${dd&&dd.done?' ✓':''}<small>${dd&&dd.done?'今日はクリア済み（何度でも遊べる）':'全6階・日替わり（5〜10分）'}</small></button>
+      ${evBox()}
       ${saved&&saved.ver===1?'<button class="sub" id="cont">つづきから</button>':''}
       <div style="display:flex;gap:8px"><button class="sub" id="memb" style="flex:1">部員</button><button class="sub" id="zkb" style="flex:1">図鑑 ${Object.keys(META.seen).filter(k=>CARDS[k]&&k!=='mayoi').length}/24</button><button class="sub" id="albb" style="flex:1">写真 ${ALL_PHOTOS.filter(x=>(META.album||{})[x]).length}/${ALL_PHOTOS.length}</button></div>
       <div style="display:flex;gap:8px"><button class="sub" id="achb" style="flex:1">実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</button><button class="sub" id="how" style="flex:1">遊び方</button></div></div>
@@ -1490,6 +1541,7 @@ function showTitle(){
   // 最初の3分で面白さを（桜井 #017）：説明画面を挟まず、いきなり1戦目（チュートリアル込み）
   $('#go').onclick=()=>{ac();sfx('win');if(!META.tutDone){newRun('mio','full');showMap()}else showSelect('full')};
   $('#daily').onclick=()=>{ac();sfx('card');showSelect('daily')};
+  document.querySelectorAll('[data-evt]').forEach(b=>b.onclick=()=>{ac();sfx('card');showSelect('event',b.dataset.evt)});
   $('#memb').onclick=()=>showMembers();$('#zkb').onclick=()=>showZukan();$('#albb').onclick=()=>showAlbum();
   if($('#cont'))$('#cont').onclick=()=>{ac();run=saved;RNG=Math.random;showMap()};
   $('#how').onclick=()=>showHelp();

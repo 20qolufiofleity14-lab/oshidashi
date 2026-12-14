@@ -410,6 +410,14 @@ button.sub{text-shadow:0 1px 0 #0006}
 .title .btns{flex-shrink:0}.title>*{flex-shrink:0}
 .title .evbox img,.title .evbox>small:first-of-type{display:none}
 .title .evbox{padding:8px 10px}.title .evbox b{font-size:14px}
+
+.dghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-115%) scale(.75) rotate(-4deg);opacity:.9;filter:drop-shadow(0 8px 14px #000a)}
+.dghost.pl{width:64px;height:64px;border-radius:50%;overflow:hidden;border:3px solid #ff9ec4;background:#fff;transform:translate(-50%,-50%)}
+.dghost.pl img{width:100%;height:100%;object-fit:cover}
+.tile.dhov{outline:3px solid #fff;outline-offset:-3px;box-shadow:inset 0 0 0 999px #ff9ec455}
+.unit.dragging{opacity:.4}
+#hand .card,#board{touch-action:none}
+#hand img,#board img{-webkit-user-drag:none;user-drag:none}
 </style>
 </head>
 <body>
@@ -1281,8 +1289,9 @@ function buildBattleDom(){
   $('#undo').onclick=()=>undoMove();
   if($('#ruru'))$('#ruru').onclick=()=>{if(B.busy||B.ruruUsed)return;B.ruruSel=!B.ruruSel;B.sel=-1;say('ruru',B.ruruSel?'どこに穴をあける〜？ 空いてるマスをタップ！':'やめとく〜',1600);render()};
   $('#pile').onclick=()=>showPiles();
-  $('#tiles').onclick=ev=>{const t=ev.target.closest('.tile');if(t)tapTile(+t.dataset.x,+t.dataset.y)};
-  $('#hand').onclick=ev=>{const c=ev.target.closest('.card');if(c)tapCard(+c.dataset.i)};
+  $('#tiles').onclick=ev=>{if(Date.now()-(window._noClick||0)<300)return;const t=ev.target.closest('.tile');if(t)tapTile(+t.dataset.x,+t.dataset.y)};
+  $('#hand').onclick=ev=>{if(Date.now()-(window._noClick||0)<300)return;const c=ev.target.closest('.card');if(c)tapCard(+c.dataset.i)};
+  bindDrag();
   if(DEBUG){$('#dw').onclick=()=>{enemies().forEach(e=>{e.alive=false;removeEl(e,'die')});checkWin()};$('#de').onclick=()=>{B.energy+=3;render()};$('#dsp').onclick=()=>{SPEED=SPEED===1?.3:1}}
 }
 function buildTiles(){
@@ -1332,6 +1341,30 @@ function tapTile(x,y){
   if(R.has(x+','+y)&&!u)return movePl(x,y);
   if(u&&!u.pl){B.focus=B.focus===u?null:u;render();return}
   B.focus=null;render();
+}
+/* 引っぱって操作（12/14 Mdさん「動かしやすく」）：カードを盤へドラッグして離すと技、アカネをドラッグして離すと移動。タップ操作もそのまま使える */
+let DRAG=null;
+function tileAt(cx,cy){for(const el of document.elementsFromPoint(cx,cy)){if(el.classList&&el.classList.contains('tile'))return el}return null}
+function bindDrag(){
+  const hand=$('#hand'),board=$('#board');if(!hand||!board)return;
+  const start=(ev,kind,i)=>{if(!B||B.busy||B.won||B.dead)return;DRAG={kind,i,x0:ev.clientX,y0:ev.clientY,on:false,ghost:null,src:ev.target.closest('.card')};};
+  hand.addEventListener('pointerdown',ev=>{const c=ev.target.closest('.card');if(c)start(ev,'card',+c.dataset.i)});
+  board.addEventListener('pointerdown',ev=>{const t=tileAt(ev.clientX,ev.clientY);if(t&&+t.dataset.x===B.pl.x&&+t.dataset.y===B.pl.y)start(ev,'pl')});
+  window.onpointermove=ev=>{if(!DRAG)return;const dx=ev.clientX-DRAG.x0,dy=ev.clientY-DRAG.y0;
+    if(!DRAG.on){if(dx*dx+dy*dy<144)return;DRAG.on=true;
+      if(DRAG.kind==='card'){if(B.sel!==DRAG.i)tapCard(DRAG.i);if(B.sel!==DRAG.i){DRAG=null;return}
+        const src=$('#hand .card[data-i="'+DRAG.i+'"]')||DRAG.src;const r0=src.getBoundingClientRect();const g=src.cloneNode(true);g.className+=' dghost';g.style.width=r0.width+'px';g.style.height=r0.height+'px';g.style.position='fixed';document.body.appendChild(g);DRAG.ghost=g}
+      else{const g=document.createElement('div');g.className='dghost pl';g.innerHTML=`<img src="${FACE.akane.smile}" alt="">`;document.body.appendChild(g);DRAG.ghost=g;B.pl.el&&B.pl.el.classList.add('dragging')}}
+    ev.preventDefault();DRAG.ghost.style.left=ev.clientX+'px';DRAG.ghost.style.top=ev.clientY+'px';
+    document.querySelectorAll('.tile.dhov').forEach(e=>e.classList.remove('dhov'));const t=tileAt(ev.clientX,ev.clientY);if(t)t.classList.add('dhov')};
+  window.onpointerup=ev=>{if(!DRAG)return;const d=DRAG;DRAG=null;if(!d.on)return;
+    d.ghost&&d.ghost.remove();B.pl.el&&B.pl.el.classList.remove('dragging');document.querySelectorAll('.tile.dhov').forEach(e=>e.classList.remove('dhov'));
+    d.suppress=true;setTimeout(()=>{},0);window._noClick=Date.now();
+    const t=tileAt(ev.clientX,ev.clientY);if(!t)return;const x=+t.dataset.x,y=+t.dataset.y;
+    if(d.kind==='card'){const c=B.hand[B.sel];if(!c)return;if(CARDS[c.id].t==='self')return playCard(B.sel);tapTile(x,y)}
+    else{const R=reachMap();if(R.has(x+','+y)&&!unitAt(x,y))movePl(x,y)}};
+  hand.addEventListener('dragstart',e=>e.preventDefault());board.addEventListener('dragstart',e=>e.preventDefault());
+  window.onpointercancel=()=>{if(DRAG&&DRAG.ghost)DRAG.ghost.remove();DRAG=null};
 }
 function tapCard(i){
   if(!B||B.busy||B.won||B.dead)return;ac();

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="オシダシ">
 <meta name="mini-category" content="other">
 <meta name="mini-desc" content="押して、ぶつけて、落とす。デッキ構築×マス目タクティクスのローグライト">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Mochiy+Pop+One&family=Shippori+Mincho+B1:wght@800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Shippori+Mincho+B1:wght@800&display=swap">
 <style>
 /* 【見た目】判定のあるもの（床・岩・穴・敵の攻撃マス）を明るく強く、背景は暗く控えめに（桜井 #030） */
 :root{
@@ -369,6 +369,27 @@ button.sub{background:linear-gradient(180deg,#5b3a86,#432a66);color:#fff;box-sha
   .alb{grid-template-columns:repeat(4,minmax(0,1fr))}
   .zk{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
+
+/* ===== ソシャゲ風のかわいい文字（12/14 Mdさん「文字ももっとソシャゲを意識してかわいく」） ===== */
+:root{--f:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
+  --title:"Mochiy Pop One","M PLUS Rounded 1c",sans-serif;--mincho:"Mochiy Pop One","M PLUS Rounded 1c",sans-serif}
+body,#app{font-weight:700}
+button{font-family:"Mochiy Pop One",var(--f)!important;text-shadow:0 1px 0 #fff8}
+button.sub{text-shadow:0 1px 0 #0006}
+.title .btns #go,.title .btns #daily{text-shadow:0 2px 0 #0003}
+.panel h2,#modal h3{font-family:"Mochiy Pop One",var(--f);font-weight:400;color:#fff;-webkit-text-stroke:4px #ff6f9c;paint-order:stroke fill;text-shadow:0 3px 0 #b83a6a,0 0 12px #ff9ec4}
+#modal h3{-webkit-text-stroke:3px #b07bff;text-shadow:0 2px 0 #6a3fb8}
+.title .tag{font-family:"Mochiy Pop One",var(--f);font-weight:400;color:#fff;-webkit-text-stroke:4px #ff6f9c;paint-order:stroke fill;letter-spacing:.06em}
+.hud,.pill{font-family:"Mochiy Pop One",var(--f);font-weight:400}
+.card .cn{font-family:"Mochiy Pop One",var(--f);font-weight:400;letter-spacing:.03em}
+.card .cc{font-family:"Mochiy Pop One",var(--f)}
+.card .tx{font-weight:800}
+.talk .who{font-family:"Mochiy Pop One",var(--f);font-weight:400;font-size:11px;color:#ff6f9c}
+.talk .info{font-weight:700}
+.banner,.praise,.don,.cutin span{font-family:"Mochiy Pop One",var(--f)!important;-webkit-text-stroke:5px #ff6f9c;paint-order:stroke fill;color:#fff;text-shadow:0 4px 0 #b83a6a}
+.rank{font-family:"Mochiy Pop One",var(--f);color:#ffe27a;-webkit-text-stroke:7px #ff6f9c;paint-order:stroke fill;text-shadow:0 5px 0 #b83a6a,0 0 20px #ffd23f}
+.evbox b{font-family:"Mochiy Pop One",var(--f);font-weight:400;text-shadow:0 2px 0 #b83a6a}
+.panel p b,.stats b{color:#ffb3d1}
 </style>
 </head>
 <body>

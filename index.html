@@ -401,6 +401,9 @@ button.sub{text-shadow:0 1px 0 #0006}
 .unit.vx-boss .tok{border-color:#b07bff;box-shadow:0 0 0 3px #fff,0 0 22px 8px #b07bff,0 0 40px #ff6f9c}
 .unit.vx-boss .tok img{filter:hue-rotate(250deg) saturate(1.6) contrast(1.1)}
 .unit.vx::after{content:"強";position:absolute;left:-4px;bottom:6px;background:linear-gradient(#ffe27a,#ff9a3d);color:#7a2533;font-size:10px;font-weight:900;border-radius:6px;padding:0 3px;border:1px solid #fff;z-index:3}
+.unit .stt{position:absolute;left:-4px;right:-4px;top:-14px;display:flex;justify-content:center;gap:2px;pointer-events:none;z-index:4}
+.unit .stt i{font-style:normal;font-size:9px;font-weight:900;color:#fff;border-radius:6px;padding:0 3px;border:1px solid #fff;line-height:13px}
+.unit .stt .w{background:#3f7fd8}.unit .stt .v{background:#d8732b}.unit .stt .s{background:#c9a400}.unit .stt .p{background:#e0446a}.unit .stt .t{background:#7a4fd8}
 </style>
 </head>
 <body>
@@ -555,6 +558,27 @@ const CARDS={
       if(blocked)praise('急所!');await atk(x,blocked?v.d*3:v.d,blocked)}},
   otoshiana:{n:'落とし穴',c:2,k:'skl',r:'r',t:'tile',ex:1,v:{rg:2},u:{c:1,rg:3},tx:v=>`${v.rg}マス以内の空きマスを穴にする。使うと消える`,
     fx:async(x,v)=>{B.g[x.y][x.x]=PIT;sfx('coll');shake('m');buildTiles();render();await sleep(150)}},
+  /* 12/14 追加：状態異常と組み合わせの技（弱体＝与ダメ−30%・もろい＝受けダメ+50%・しびれ＝1回休み・反撃・気合） */
+  kiai:{n:'気合',c:1,k:'skl',r:'u',t:'self',ex:1,v:{s:2},u:{s:3},tx:v=>`この戦闘中、自分の攻撃ダメージ+${v.s}（重ねがけOK）。使うと消える`,fx:async(x,v)=>{B.str=(B.str||0)+v.s;praise('気合!');render()}},
+  nirami:{n:'にらみ',c:0,k:'skl',r:'c',t:'near',v:{rg:3,w:2},u:{rg:4,w:3},tx:v=>`${v.rg}マス以内の敵を「弱体」${v.w}回（与えるダメージ−30%）`,fx:async(x,v)=>{addWeak(x.u,v.w);sfx('zap');render()}},
+  kuzushi:{n:'崩し',c:1,k:'atk',r:'c',t:'adj',v:{d:3,vu:2},u:{d:5,vu:3},tx:v=>`隣の敵に${v.d}ダメージ。「もろい」${v.vu}回（受けるダメージ+50%）`,fx:async(x,v)=>{await atk(x,v.d);if(x.u.alive){x.u.vuln=(x.u.vuln||0)+v.vu;float(x.u,'もろい','big');render()}}},
+  kaeshi:{n:'返し技',c:1,k:'def',r:'u',t:'self',v:{b:4,th:4},u:{b:6,th:6},tx:v=>`ブロック${v.b}。次の敵の番まで「反撃${v.th}」（殴られるたび相手に${v.th}ダメージ）`,fx:async(x,v)=>{gainBlock(v.b);B.thorns=(B.thorns||0)+v.th;render()}},
+  kagami:{n:'鏡の構え',c:2,k:'def',r:'r',t:'self',v:{b:9,th:9},u:{b:12,th:12},tx:v=>`ブロック${v.b}。次の敵の番まで「反撃${v.th}」`,fx:async(x,v)=>{gainBlock(v.b);B.thorns=(B.thorns||0)+v.th;praise('返してみな!');render()}},
+  renkei:{n:'連携',c:1,k:'skl',r:'u',t:'self',v:{},u:{c:0},tx:v=>`状態異常（弱体・もろい・しびれ）の敵1体につきカードを1枚引く。1体以上いればエネルギー+1`,
+    fx:async(x,v)=>{const n=enemies().filter(e=>e.weak||e.vuln||e.stun).length;if(n){draw(n);B.energy++;praise('連携!')}render()}},
+  ougi:{n:'奥義・大押し出し',c:3,k:'atk',r:'r',t:'adj',ex:1,v:{m:3,p:3},u:{c:2,m:4,p:3},tx:v=>`隣の敵に（このターン使った技の数×${v.m}）ダメージ。${v.p}マス押す。使うと消える`,
+    fx:async(x,v)=>{const n=(B.played||0);cutin('奥義っ！','img/cut_akane.webp');await atk(x,n*v.m,true);if(x.u.alive)await push(x.u,x.dir,pv(v.p))}},
+  satsuei:{n:'激写',c:1,k:'atk',r:'c',t:'line',v:{d:4,rg:4},u:{d:6,rg:5},tx:v=>`まっすぐ${v.rg}マス以内の最初の敵に${v.d}ダメージ。「もろい」1回。カードを1枚引く`,
+    fx:async(x,v)=>{sfx('zap');flash();await hit(x.u,v.d+(B.str||0),B.pl);if(x.u.alive){x.u.vuln=(x.u.vuln||0)+1}draw(1);render()}},
+  flash:{n:'フラッシュ',c:0,k:'skl',r:'c',t:'near',ex:1,v:{rg:3},u:{rg:4,ex:0},tx:v=>`${v.rg}マス以内の敵を「しびれ」（次の行動を1回休む）。使うと消える`,
+    fx:async(x,v)=>{x.u.stun=(x.u.stun||0)+1;flash();float(x.u,'しびれ','big');sfx('zap');render()}},
+  /* 三段の型：使うと次の型が山札に混ざる（一→二→三）。三の型がいちばん強い */
+  ichi:{n:'一の型',c:1,k:'atk',r:'u',t:'adj',ex:1,v:{d:4,p:1},u:{d:6,p:1},tx:v=>`隣の敵に${v.d}ダメージ。${v.p}マス押す。山札に「二の型」を混ぜる。使うと消える`,
+    fx:async(x,v)=>{await atk(x,v.d);if(x.u.alive)await push(x.u,x.dir,pv(v.p));addToDraw('ni')}},
+  ni:{n:'二の型',c:1,k:'atk',r:'x',t:'adj',ex:1,v:{d:8,p:2},u:{d:8,p:2},tx:v=>`隣の敵に${v.d}ダメージ。${v.p}マス押す。山札に「三の型・終」を混ぜる。使うと消える`,
+    fx:async(x,v)=>{await atk(x,v.d);if(x.u.alive)await push(x.u,x.dir,pv(v.p));addToDraw('san')}},
+  san:{n:'三の型・終',c:1,k:'atk',r:'x',t:'adj',ex:1,v:{d:16,p:4},u:{d:16,p:4},tx:v=>`隣の敵に${v.d}ダメージ。${v.p}マス押す。使うと消える`,
+    fx:async(x,v)=>{cutin('三の型・終！','img/cut_akane.webp');await atk(x,v.d,true);if(x.u.alive)await push(x.u,x.dir,pv(v.p))}},
   /* 12/14 追加：部員の新技（絵は仮にちび絵） */
   kakenuke:{n:'駆け抜け',c:1,k:'def',r:'c',t:'self',v:{m:3,b:3},u:{m:4,b:6},tx:v=>`移動力+${v.m}。ブロック${v.b}`,fx:async(x,v)=>{addMove(v.m);gainBlock(v.b)}},
   iai:{n:'居合',c:1,k:'atk',r:'u',t:'line',v:{d:7,rg:2},u:{d:10,rg:3},tx:v=>`まっすぐ${v.rg}マス以内の最初の敵に${v.d}ダメージ（押さない）`,
@@ -566,7 +590,7 @@ const CARDS={
 CARDS.mayoi={n:'迷い',c:99,k:'skl',r:'x',t:'none',v:{},u:{},tx:()=>'使えない。手札を1枚ふさぐ（店や道場で捨てられる）',fx:async()=>{}};
 const STARTER=['tsuki','tsuki','tsuki','tsuki','kamae','kamae','kamae','kamae','fumikomi','taiatari'];
 const GLYPH={tsuki:'突',kamae:'構',fumikomi:'歩',taiatari:'体',harite:'張',shihou:'払',seoi:'投',kusari:'鎖',ishi:'石',shouha:'波',irekae:'替',teppeki:'壁',
-  ukenagashi:'流',kakenuke:'駆',iai:'閃',shiori:'栞',bakuhatsu:'爆',yochi:'読',kairiki:'力',iwaotoshi:'机',renda:'連',konshin:'魂',acchi:'向',shippu:'風',fukitobashi:'飛',tsunami:'潮',kyuusho:'急',otoshiana:'穴',mayoi:'迷'};
+  ukenagashi:'流',ichi:'一',ni:'二',san:'三',kiai:'気',nirami:'睨',kuzushi:'崩',kaeshi:'返',kagami:'鏡',renkei:'連',ougi:'奥',satsuei:'写',flash:'閃',kakenuke:'駆',iai:'閃',shiori:'栞',bakuhatsu:'爆',yochi:'読',kairiki:'力',iwaotoshi:'机',renda:'連',konshin:'魂',acchi:'向',shippu:'風',fukitobashi:'飛',tsunami:'潮',kyuusho:'急',otoshiana:'穴',mayoi:'迷'};
 const KIND={atk:'攻',def:'守',skl:'技'};
 const RAR={s:'N',c:'R',u:'SR',r:'SSR',x:'N'};
 const rarOf=c=>RAR[CARDS[c.id].r]||'N';
@@ -664,16 +688,24 @@ const MEMBERS={
     perk:'実験：戦闘ごとに1回、空きマスを穴にできる（盤の下のボタン）',cards:['kairiki','iwaotoshi','otoshiana','tsunami','bakuhatsu'],
     lines:{start:'実験開始〜！ 床、ちょっと抜いちゃうね？',fall:'実験成功〜♪',win:'データ取れた〜！'},
     unlock:{ach:'falls5',tx:'1回の挑戦で5体を穴に落とす'},prof:['理科部の唯一の部員。','白衣のポケットに何でも入っている。','爆発させた回数は数えていない。']},
+  sora:{n:'星川ソラ',role:'写真部',face:'img/pf_sora.webp',full:'img/sora.webp',col:'#a58bd8',
+    perk:'シャッターチャンス：戦闘の最初のターン、エネルギー+1。強化個体を倒すとゴールドがさらに+12',cards:['satsuei','nirami','renkei','kuzushi'],
+    lines:{start:'はい、チーズ！ 今日もいい顔撮らせてね。',fall:'ベストショット〜！',win:'この1枚、部室に飾ろっ。'},
+    unlock:{ach:'vx10',tx:'強化個体（色違いの敵）を通算10体倒す'},prof:['写真部の2年生。いつも笑顔のムードメーカー。','観察力が高く、仲間の意外な一面を見抜く。','気になることがあると、つい首を突っ込んでしまう。']},
+  yoru:{n:'月島ヨル',role:'新聞部',face:'img/pf_yoru.webp',full:'img/yoru.webp',col:'#8f8fc8',
+    perk:'スクープ：敵を倒すたびにカードを1枚引く（1ターン2回まで）',cards:['flash','kaeshi','kagami','ougi'],
+    lines:{start:'特ダネの予感……ふふ、ついてくよ。',fall:'スクープいただき。',win:'明日の一面はキミたちだね。'},
+    unlock:{ach:'shinboss',tx:'真・鬼校長を倒す'},prof:['新聞部の3年生。学園のうわさは全部知っている。','いつも眠そうだが、カメラを構えると一瞬で真剣になる。','夜の屋上がお気に入りの取材場所。']},
 };
 const memberOK=k=>!MEMBERS[k].unlock||!!META.ach[MEMBERS[k].unlock.ach];
 const PT=()=>run&&run.partner;
 /* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
-const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c','cg_mio_sakura','cg_mio_benkyo','cg_mio_taiiku','cg_mio_umi','cg_mio_natsu','cg_mio_yuuhi','cg_mio_aki','cg_mio_xmas','cg_mio_pajama'],rin:['cg_rin_a','cg_rin_b','cg_rin_c','cg_rin_d'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
-const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
+const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c','cg_mio_sakura','cg_mio_benkyo','cg_mio_taiiku','cg_mio_umi','cg_mio_natsu','cg_mio_yuuhi','cg_mio_aki','cg_mio_xmas','cg_mio_pajama'],rin:['cg_rin_a','cg_rin_b','cg_rin_c','cg_rin_d'],hina:['cg_hina_a','cg_hina_c','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b'],sora:['cg_sora_a','cg_sora_b','cg_sora_natsu','cg_sora_fuyu'],yoru:['cg_yoru_a','cg_yoru_b','cg_yoru_c']};
+const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル',sora:'ソラ',yoru:'ヨル先輩'};
 /* みんなの写真（全員集合）：テーマごと。最初の「優勝」は全員と優勝でもらえる。ほかはテーマの月に優勝するともらえ、季節外れでも優勝3回ごとに1枚 */
 const PTHEMES=[
   {n:'みんなで優勝',hint:'5人全員と、それぞれ優勝する（2枚目からは優勝3回ごと）',ids:['gp_win','gp_win2','gp_win3','gp_win4']},
-  {n:'桜と卒業式',m:[3,4],hint:'3〜4月に優勝する',ids:['gp_sakura','gp_sakura2','gp_sakura3','gp_sakura4']},
+  {n:'桜と卒業式',m:[3,4],hint:'3〜4月に優勝する',ids:['gp_sakura','gp_sakura2','gp_sakura3','gp_sakura4','gp_sakura5']},
   {n:'放課後と勉強会',m:[5,6],hint:'5〜6月に優勝する',ids:['gp_houkago1','gp_benkyo1','gp_benkyo2']},
   {n:'夏の海',m:[7,8],hint:'7〜8月に優勝する',ids:['gp_umi','gp_umi2','gp_umi3','gp_umi4','gp_umi5']},
   {n:'夏祭りと花火',m:[7,8],hint:'7〜8月に優勝する',ids:['gp_natsu1','gp_natsu2']},
@@ -686,7 +718,7 @@ const GROUP=PTHEMES.flatMap(t=>t.ids.map(id=>({id,n:t.n,m:t.m,hint:t.hint})));
 const BONUS=[{id:'bn_rin_hina',p:['rin','hina']},{id:'bn_yuki_ruru',p:['yuki','ruru']},{id:'bn_mio_yuki',p:['mio','yuki']},{id:'bn_hina_ruru',p:['hina','ruru']}];
 const ALL_PHOTOS=Object.values(PHOTOS).flat().concat(GROUP.map(g=>g.id),BONUS.map(b=>b.id));
 function pickGroup(){const al=META.album||{};
-  if(!al.gp_win&&Object.keys(MEMBERS).every(k=>(META.memWins||{})[k]))return GROUP[0];
+  if(!al.gp_win&&['mio','rin','hina','yuki','ruru'].every(k=>(META.memWins||{})[k]))return GROUP[0];
   const mo=new Date().getMonth()+1;const g=GROUP.find(g=>g.m&&g.m.includes(mo)&&!al[g.id]);if(g)return g;
   META.gpTick=(META.gpTick||0)+1;if(META.gpTick%3===0)return GROUP.find(g=>g.id!=='gp_win'&&!al[g.id])||null;return null}
 /* 季節の相棒写真：その月に優勝すると先にもらえる */
@@ -908,6 +940,8 @@ function spawn(k,x,y,summoned,face=2){
   return u;
 }
 const enemies=()=>B.units.filter(u=>u.alive&&!u.pl);
+function addToDraw(id){const c={id,up:false,temp:1};const i=Math.floor(rand()*(B.drawP.length+1));B.drawP.splice(i,0,c);float(B.pl,'「'+CARDS[id].n+'」が山札へ','big')}
+function addWeak(e,n){if(!e||!e.alive)return;if(!e.weak&&e.intent&&e.intent.dmg)e.intent.dmg=Math.ceil(e.intent.dmg*.7);e.weak=(e.weak||0)+n;float(e,'弱体','big')}
 const unitAt=(x,y)=>B.units.find(u=>u.alive&&u.x===x&&u.y===y);
 const edmg=d=>d.dmg+Math.floor(curFloor()/P['敵攻撃力が上がる階の間隔'])+(A(3)?1:0)+(A(10)?1:0)+(A(7)&&d.boss?2:0);
 function adjEnemies(){const p=B.pl,r=[];for(let d=0;d<4;d++){const u=unitAt(p.x+DX[d],p.y+DY[d]);if(u&&!u.pl)r.push([u,d])}return r}
@@ -974,7 +1008,7 @@ async function aiMove(e){
 }
 function plan(e,first){
   const d=e.def,p=B.pl;e.face=faceTo(e,p);
-  const dm=edmg(d);
+  const dm=e.weak?Math.ceil(edmg(d)*.7):edmg(d);
   switch(d.ai){
     case'melee':e.intent={t:d.sh,dmg:dm};break;
     case'ranged':e.intent={t:'line',dmg:dm};break;
@@ -996,8 +1030,8 @@ function intentText(e){const it=e.intent;if(!it)return'';
 /* ---------- ターン ---------- */
 function startTurn(first){
   B.turn++;run.stats.turns++;
-  B.block=(has('tate')?3:0)+(isP('mio')?4:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;
-  B.energy=P['毎ターンのエネルギー']+(first&&has('hachimaki')?1:0);
+  B.block=(has('tate')?3:0)+(isP('mio')?4:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=0;
+  B.energy=P['毎ターンのエネルギー']+(first&&has('hachimaki')?1:0)+(first&&isP('sora')?1:0);B.yd=0;
   B.move=P['毎ターンの移動力']+(has('waraji')?1:0)+(isP('hina')?1:0);
   draw(P['手札の枚数']+(has('tenugui')?1:0)+(isP('yuki')?1:0),true);
   B.busy=false;
@@ -1028,13 +1062,14 @@ async function endTurn(){
   // 1) 予告どおりに攻撃（同じ情報で動く 桜井 #228：ランダムな命中判定は使わない）
   for(const e of B.units.slice()){
     if(e.pl||!e.alive)continue;
+    if(e.stun>0){e.stun--;float(e,'しびれ…','');await sleep(260);continue}
     await enemyAct(e);
     if(B.dead)break;
     if(checkWin())return;
   }
   if(B.dead)return gameOver();
   // 2) 移動して次の予告
-  for(const e of enemies()){await aiMove(e);plan(e);render()}
+  for(const e of enemies()){if(e.weak)e.weak--;if(e.vuln)e.vuln--;if(!e.stunSkip)await aiMove(e);plan(e);render()}
   await sleep(120);
   if(B.tut)B.tutStep=4;
   startTurn(false);
@@ -1065,6 +1100,7 @@ async function enemyAct(e){
 /* ---------- ダメージ・押し出し ---------- */
 async function hit(u,d,src,o={}){
   if(!u||!u.alive)return;
+  if(!u.pl&&u.vuln>0&&d>0)d=Math.ceil(d*1.5);
   let dealt=d;
   if(u.pl&&B.block>0){const b=Math.min(B.block,d);B.block-=b;dealt=d-b;if(b>0){float(u,'🛡'+b,'blk');sfx('block')}}
   if(dealt<=0&&d>0){render();await sleep(P['ヒットストップ小ms']);return}
@@ -1082,10 +1118,12 @@ async function hit(u,d,src,o={}){
   render();
   await sleep(hs);
   if(u.hp<=0)await kill(u);
+  if(u.pl&&u.alive&&B.thorns>0&&src&&!src.pl&&src.alive&&src!==u){float(u,'反撃!','big');await hit(src,B.thorns,u)}
 }
 async function kill(u){
   if(u.pl){u.hp=0;B.dead=true;flash();shake('l');sfx('lose');render();await sleep(500);return}
-  u.alive=false;run.stats.kills++;if(u.def&&u.def.vx){run.gold+=12;run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
+  u.alive=false;run.stats.kills++;if(isP('yoru')&&(B.yd||0)<2&&enemies().length>1){B.yd=(B.yd||0)+1;draw(1)}
+  if(u.def&&u.def.vx){run.gold+=12+(isP('sora')?12:0);run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
   sfx('kill');removeEl(u,'die');flash();await sleep(160);render();
 }
 function collDmg(){return P['衝突ダメージ']+(has('mawashi')?1:0)+(has('chikaraishi')?2:0)+B.kairiki}
@@ -1155,7 +1193,7 @@ async function throwBack(u,dir){
   u.el.querySelector('.tok').style.transform='';shake('s');
   if(B.g[ty][tx]===PIT)await fall(u);
 }
-async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+(isP('rin')?2:0),p,{big})}
+async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+(isP('rin')?2:0)+(B.str||0),p,{big})}
 async function shoot(x){const p=B.pl;const el=document.createElement('div');el.className='don';el.textContent='●';el.style.fontSize='16px';
   el.style.left=(p.x+.5)*T+'px';el.style.top=(p.y+.5)*T+'px';el.style.transition='left .12s linear,top .12s linear';$('#fx').appendChild(el);
   sfx('move');await sleep(16);el.style.left=(x.u.x+.5)*T+'px';el.style.top=(x.u.y+.5)*T+'px';await sleep(120);el.remove()}
@@ -1188,7 +1226,7 @@ async function playCard(i,tg){
   const c=B.hand[i];if(!c)return;
   const why=playable(c);if(why){msg(why);sfx('bad');return}
   B.busy=true;B.sel=-1;B.undo=null;B.focus=null;
-  B.energy-=ccost(c);B.hand.splice(i,1);sfx('card');
+  B.energy-=ccost(c);B.hand.splice(i,1);sfx('card');B.played=(B.played||0)+1;
   render();
   B.chain=0;
   META.seen[c.id]=1;
@@ -1325,10 +1363,14 @@ function render(){
   const es=enemies();
   B.units.forEach(u=>{if(!u.el||!u.alive)return;
     u.el.querySelector('.hp i').style.width=Math.max(0,u.hp/u.maxHp*100)+'%';
-    if(u.pl){const s=u.el.querySelector('.shd');s.style.display=B.block?'':'none';s.textContent='🛡'+B.block}
+    if(u.pl){const s=u.el.querySelector('.shd');s.style.display=B.block?'':'none';s.textContent='🛡'+B.block;
+      let st=u.el.querySelector('.stt');if(!st){st=document.createElement('div');st.className='stt';u.el.appendChild(st)}
+      st.innerHTML=(B.str?`<i class="p">力+${B.str}</i>`:'')+(B.thorns?`<i class="t">反${B.thorns}</i>`:'')}
     else{u.el.querySelector('.ord').textContent=es.indexOf(u)+1;const it=u.el.querySelector('.it');it.textContent=intentLabel(u);
       it.className='it '+({abs:'abs',bomb:'bomb',fuse:'wait',summon:'sum'}[u.intent&&u.intent.t]||'');
       u.el.querySelector('.arw').style.transform=`rotate(${u.face*90}deg)`;
+      let st=u.el.querySelector('.stt');if(!st){st=document.createElement('div');st.className='stt';u.el.appendChild(st)}
+      st.innerHTML=(u.weak?`<i class="w">弱${u.weak}</i>`:'')+(u.vuln?`<i class="v">脆${u.vuln}</i>`:'')+(u.stun?'<i class="s">痺</i>':'');
       const o=dm[u.x+','+u.y];u.el.classList.toggle('warn',!!(o&&o.dmg&&o.who.some(w=>w!==u)))}
   });
   // 情報行（ヘルプ文は用語を避け、やることを書く 桜井 #238）

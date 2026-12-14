@@ -404,6 +404,11 @@ button.sub{text-shadow:0 1px 0 #0006}
 .unit .stt{position:absolute;left:-4px;right:-4px;top:-14px;display:flex;justify-content:center;gap:2px;pointer-events:none;z-index:4}
 .unit .stt i{font-style:normal;font-size:9px;font-weight:900;color:#fff;border-radius:6px;padding:0 3px;border:1px solid #fff;line-height:13px}
 .unit .stt .w{background:#3f7fd8}.unit .stt .v{background:#d8732b}.unit .stt .s{background:#c9a400}.unit .stt .p{background:#e0446a}.unit .stt .t{background:#7a4fd8}
+
+/* タイトル：ロゴにボタンが重ならないように（12/14 スマホでロゴが隠れた） */
+.title{justify-content:safe flex-end;padding-top:calc(env(safe-area-inset-top) + 175px)}
+.title .evbox img,.title .evbox>small:first-of-type{display:none}
+.title .evbox{padding:8px 10px}.title .evbox b{font-size:14px}
 </style>
 </head>
 <body>

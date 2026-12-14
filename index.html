@@ -547,12 +547,12 @@ const MEMBERS={
 };
 const memberOK=k=>!MEMBERS[k].unlock||!!META.ach[MEMBERS[k].unlock.ach];
 const PT=()=>run&&run.partner;
-/* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を優先して選ぶ */
-const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_b'],rin:['cg_rin_a','cg_rin_b'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
+/* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
+const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a'],rin:['cg_rin_a','cg_rin_b'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
 const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
 const ALL_PHOTOS=Object.values(PHOTOS).flat();
 function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};const fresh=pool.filter(x=>!al[x]);
-  const c=fresh.length?fresh:pool;return c[Math.floor(Math.random()*c.length)]}
+  if(fresh.length)return fresh[0];return pool[Math.floor(Math.random()*pool.length)]}
 const isP=k=>PT()===k;
 
 /* ---------------- お守り ---------------- */

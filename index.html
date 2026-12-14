@@ -668,7 +668,7 @@ const MEMBERS={
 const memberOK=k=>!MEMBERS[k].unlock||!!META.ach[MEMBERS[k].unlock.ach];
 const PT=()=>run&&run.partner;
 /* 優勝の記念写真：相棒ごとに数枚。まだ撮っていない写真を並び順に出し、全部そろったらランダム */
-const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c','cg_mio_sakura','cg_mio_benkyo','cg_mio_taiiku','cg_mio_umi','cg_mio_natsu','cg_mio_yuuhi','cg_mio_aki','cg_mio_xmas','cg_mio_pajama'],rin:['cg_rin_a','cg_rin_b','cg_rin_c'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
+const PHOTOS={mio:['cg_selfie','cg_cheer','cg_mio_a','cg_mio_c','cg_mio_sakura','cg_mio_benkyo','cg_mio_taiiku','cg_mio_umi','cg_mio_natsu','cg_mio_yuuhi','cg_mio_aki','cg_mio_xmas','cg_mio_pajama'],rin:['cg_rin_a','cg_rin_b','cg_rin_c','cg_rin_d'],hina:['cg_hina_a','cg_hina_b'],yuki:['cg_yuki_a','cg_yuki_b'],ruru:['cg_ruru_a','cg_ruru_b']};
 const PHOTO_CALL={mio:'会長',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル'};
 /* みんなの写真（全員集合）：テーマごと。最初の「優勝」は全員と優勝でもらえる。ほかはテーマの月に優勝するともらえ、季節外れでも優勝3回ごとに1枚 */
 const PTHEMES=[

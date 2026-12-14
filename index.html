@@ -390,6 +390,17 @@ button.sub{text-shadow:0 1px 0 #0006}
 .rank{font-family:"Mochiy Pop One",var(--f);color:#ffe27a;-webkit-text-stroke:7px #ff6f9c;paint-order:stroke fill;text-shadow:0 5px 0 #b83a6a,0 0 20px #ffd23f}
 .evbox b{font-family:"Mochiy Pop One",var(--f);font-weight:400;text-shadow:0 2px 0 #b83a6a}
 .panel p b,.stats b{color:#ffb3d1}
+.unit.vx .tok{border-width:4px;border-color:#ffd23f;box-shadow:0 0 0 2px #fff,0 0 14px 4px #ffd23f,0 0 26px #ff6f9c;animation:vxg 1.4s ease-in-out infinite}
+@keyframes vxg{50%{box-shadow:0 0 0 2px #fff,0 0 20px 8px #ffd23f,0 0 34px #ff6f9c}}
+.unit.vx-goblin .tok img{filter:hue-rotate(150deg) saturate(1.5)}
+.unit.vx-archer .tok img{filter:hue-rotate(200deg) saturate(1.6) brightness(1.1)}
+.unit.vx-bomber .tok img{filter:hue-rotate(260deg) saturate(1.4)}
+.unit.vx-knight .tok img{filter:grayscale(.6) brightness(.75) contrast(1.3)}
+.unit.vx-mage .tok img{filter:hue-rotate(180deg) saturate(1.4)}
+.unit.vx-oyabun .tok img{filter:sepia(.6) hue-rotate(5deg) saturate(2.2) brightness(1.1)}
+.unit.vx-boss .tok{border-color:#b07bff;box-shadow:0 0 0 3px #fff,0 0 22px 8px #b07bff,0 0 40px #ff6f9c}
+.unit.vx-boss .tok img{filter:hue-rotate(250deg) saturate(1.6) contrast(1.1)}
+.unit.vx::after{content:"強";position:absolute;left:-4px;bottom:6px;background:linear-gradient(#ffe27a,#ff9a3d);color:#7a2533;font-size:10px;font-weight:900;border-radius:6px;padding:0 3px;border:1px solid #fff;z-index:3}
 </style>
 </head>
 <body>
@@ -590,6 +601,8 @@ const monthKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+
 const curEvent=()=>MEVENTS[new Date().getMonth()+1];
 const skinOf=id=>{const sk=(META.skins||{})[id];return sk&&!(META.skinOff||{})[id]?sk:null};
 const ACH=[
+  {id:'vx10',ic:'🌈',n:'色違いハンター',d:'強化個体（色違いの敵）を通算10体倒す'},
+  {id:'shinboss',ic:'👑',n:'真・鬼校長を倒せ',d:'強化版のボス「真・鬼校長」を倒す（本気度8以上か、イベント激ムズで出る）'},
   {id:'fall1',ic:'🕳️',n:'はじめての穴',d:'敵を穴に落とす'},
   {id:'falls5',ic:'⛳',n:'穴の名人',d:'1回の挑戦で5体を穴に落とす',un:'otoshiana'},
   {id:'ff3',ic:'🤝',n:'仲間割れ',d:'1回の挑戦で同士討ちを3回',un:'irekae'},
@@ -698,6 +711,13 @@ const EN={
   oyabun:{n:'鬼の親分',ic:'👺',hp:38,mv:2,ai:'melee',sh:'sweep',dmg:10,heavy:1,elite:1,tr:'重い。前の3マスを薙ぎ払う。倒せばお守り'},
   boss:{n:'鬼校長',ic:'👿',hp:80,mv:2,ai:'boss',dmg:11,heavy:1,boss:1,tr:'重い。薙ぎ払い→突進→薙ぎ払い→手下を呼ぶ、を繰り返す。穴に落ちても這い上がる'},
 };
+/* 強化個体（色違い）：HP1.6倍・攻撃+3。倒すとゴールド+12。ボスの強化版は「真・鬼校長」（HP1.5倍・攻撃+3） */
+const VAR_NAME={goblin:'紅の定規鬼',archer:'金のパチンコ鬼',bomber:'紫の爆弾小僧',knight:'黒鉄の机盾鬼',mage:'蒼の黒板魔',oyabun:'金剛の親分',boss:'真・鬼校長'};
+Object.keys(VAR_NAME).forEach(k=>{const d=EN[k];if(!d)return;EN[k+'_x']={...d,n:VAR_NAME[k],hp:Math.round(d.hp*(k==='boss'?1.5:1.6)),dmg:d.dmg+3,img:k,vx:1,tr:'【強化個体】'+d.tr}});
+function varChance(kind){if(kind==='tut')return 0;const f=curFloor(),a=run.asc||0;
+  if(run.mode==='event')return run.tier==='hard'?.3:.15;
+  if(f<3)return 0;return Math.min(.35,.06+.025*a+(f>=7?.05:0))}
+const bossVar=()=>run.mode==='event'?run.tier==='hard':(run.asc||0)>=8;
 
 /* =====================================================================
    ラン（1回の挑戦）
@@ -840,7 +860,8 @@ function _makeSpec(kind){
   let ep=ks.map((k,i)=>spots[i]);
   if(kind==='boss'){const b={x:2+rnd(2),y:1};ep=[b].concat(spots.filter(s=>man(s,b)>1).slice(0,ks.length-1))}
   const g=genTerrain(pl,ep.concat(kind==='boss'?[{x:ep[0].x,y:2}]:[]),themeOf(curFloor()));
-  return{kind,g,pl,ens:ks.map((k,i)=>({k,x:ep[i].x,y:ep[i].y,face:2}))};
+  const vc=varChance(kind);
+  return{kind,g,pl,ens:ks.map((k,i)=>({k:(k==='boss'?bossVar():rand()<vc)&&EN[k+'_x']?k+'_x':k,x:ep[i].x,y:ep[i].y,face:2}))};
 }
 function startBattle(kind,spec){
   spec=spec||makeSpec(kind);
@@ -1049,7 +1070,8 @@ async function hit(u,d,src,o={}){
 }
 async function kill(u){
   if(u.pl){u.hp=0;B.dead=true;flash();shake('l');sfx('lose');render();await sleep(500);return}
-  u.alive=false;run.stats.kills++;sfx('kill');removeEl(u,'die');flash();await sleep(160);render();
+  u.alive=false;run.stats.kills++;if(u.def&&u.def.vx){run.gold+=12;run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
+  sfx('kill');removeEl(u,'die');flash();await sleep(160);render();
 }
 function collDmg(){return P['衝突ダメージ']+(has('mawashi')?1:0)+(has('chikaraishi')?2:0)+B.kairiki}
 async function collide(u,o,nx,ny){
@@ -1211,8 +1233,8 @@ function buildTiles(){
 }
 function mkUnitEl(u){
   const el=document.createElement('div');
-  el.className='unit'+(u.pl?' pl':'')+(u.def&&u.def.boss?' boss':'')+(u.def&&u.def.elite?' elite':'');
-  el.innerHTML=`${u.pl?'':'<div class="arw"></div>'}<div class="tok">${u.pl?`<img src="${FACE.akane.smile}" alt="">`:`<img src="img/e_${u.k}.webp" alt="${u.def.n}">`}</div><div class="hp"><i></i></div>${u.pl?'<div class="shd" style="display:none"></div>':'<div class="ord"></div><div class="it"></div>'}`;
+  el.className='unit'+(u.pl?' pl':'')+(u.def&&u.def.boss?' boss':'')+(u.def&&u.def.elite?' elite':'')+(u.def&&u.def.vx?' vx vx-'+(u.def.img||u.k):'');
+  el.innerHTML=`${u.pl?'':'<div class="arw"></div>'}<div class="tok">${u.pl?`<img src="${FACE.akane.smile}" alt="">`:`<img src="img/e_${u.def.img||u.k}.webp" alt="${u.def.n}">`}</div><div class="hp"><i></i></div>${u.pl?'<div class="shd" style="display:none"></div>':'<div class="ord"></div><div class="it"></div>'}`;
   $('#units').appendChild(el);u.el=el;place(u);
 }
 function place(u){if(u.el)u.el.style.transform=`translate(${u.x*T}px,${u.y*T}px)`}
@@ -1304,7 +1326,7 @@ function render(){
   let who='akane',mood=B.sel>=0?'shout':(B.tut&&B.tutStep===2?'laugh':'smile');
   if(B.msg)h=`<b>${esc(B.msg)}</b>`;
   else if(B.sel>=0){const c=B.hand[B.sel];h=`<b>${cname(c)}</b>（${ccost(c)}）${ctext(c)}<br><span class="hint">${CARDS[c.id].t==='self'?'もう一度タップで使う':'黄色く光る所をタップ'}</span>`}
-  else if(B.focus&&B.focus.alive){const e=B.focus;h=`<img src="img/e_${e.k}.webp" alt="" style="float:right;height:46px;margin:-4px -4px 0 6px"><b>${e.def.n}</b> HP ${e.hp}/${e.maxHp}　次：${intentText(e)}<br><small>${e.def.tr}</small>`}
+  else if(B.focus&&B.focus.alive){const e=B.focus;h=`<img src="img/e_${e.def.img||e.k}.webp" alt="" style="float:right;height:46px;margin:-4px -4px 0 6px"><b>${e.def.n}</b> HP ${e.hp}/${e.maxHp}　次：${intentText(e)}<br><small>${e.def.tr}</small>`}
   else if(B.say){h=esc(B.say.t);who=B.say.who;mood=B.say.mood}
   else if(B.tut&&B.tutStep!=null&&B.tutStep<5)h=TUT[B.tutStep];
   else{const pr=predicted();h=pr?`このままだと <b>${Math.max(0,pr-B.block)}ダメージ</b>${B.block?`（ブロック${B.block}で軽減）`:''}もらっちゃう！ 赤いマスから出るか、守ろっ`:'敵をタップすると何してくるか分かるよ。光るマスで移動、カードで攻撃！'}

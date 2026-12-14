@@ -594,7 +594,7 @@ const GLYPH={tsuki:'突',kamae:'構',fumikomi:'歩',taiatari:'体',harite:'張',
 const KIND={atk:'攻',def:'守',skl:'技'};
 const RAR={s:'N',c:'R',u:'SR',r:'SSR',x:'N'};
 const rarOf=c=>RAR[CARDS[c.id].r]||'N';
-function cardInner(c){const d=CARDS[c.id];const k=ccost(c);const sk=skinOf(c.id);const art=c.id==='mayoi'?'':sk?`<img class="evart" src="img/${sk.art}.webp" alt="" loading="lazy">`:`<img src="img/c_${c.id}.webp" alt="" loading="lazy">`;
+function cardInner(c){const d=CARDS[c.id];const k=ccost(c);const sk=skinOf(c.id);const art=c.id==='mayoi'?'':sk?`<img class="evart" src="img/${sk.art}.webp" alt="" loading="lazy">`:`<img src="img/c_${c.id}.webp?v=1214b" alt="" loading="lazy">`;
   return `<div class="cc">${k>=99?'×':k}</div><div class="ct">${KIND[d.k]}</div><div class="art">${art}<span class="rar">${rarOf(c)}</span><span class="em">${GLYPH[c.id]||'？'}</span></div><div class="cn">${cname(c)}</div><div class="tx">${ctext(c)}</div>`}
 const cv=c=>{const d=CARDS[c.id];return c.up?Object.assign({},d.v,d.u):d.v};
 const ccost=c=>{const v=cv(c);return v.c!=null?v.c:CARDS[c.id].c};
@@ -688,7 +688,7 @@ const MEMBERS={
     perk:'実験：戦闘ごとに1回、空きマスを穴にできる（盤の下のボタン）',cards:['kairiki','iwaotoshi','otoshiana','tsunami','bakuhatsu'],
     lines:{start:'実験開始〜！ 床、ちょっと抜いちゃうね？',fall:'実験成功〜♪',win:'データ取れた〜！'},
     unlock:{ach:'falls5',tx:'1回の挑戦で5体を穴に落とす'},prof:['理科部の唯一の部員。','白衣のポケットに何でも入っている。','爆発させた回数は数えていない。']},
-  sora:{n:'星川ソラ',role:'写真部',face:'img/pf_sora.webp',full:'img/sora.webp',col:'#a58bd8',
+  sora:{n:'星川ソラ',role:'写真部',face:'img/pf_sora.webp',full:'img/sora.webp?v=1214b',col:'#a58bd8',
     perk:'シャッターチャンス：戦闘の最初のターン、エネルギー+1。強化個体を倒すとゴールドがさらに+12',cards:['satsuei','nirami','renkei','kuzushi'],
     lines:{start:'はい、チーズ！ 今日もいい顔撮らせてね。',fall:'ベストショット〜！',win:'この1枚、部室に飾ろっ。'},
     unlock:{ach:'vx10',tx:'強化個体（色違いの敵）を通算10体倒す'},prof:['写真部の2年生。いつも笑顔のムードメーカー。','観察力が高く、仲間の意外な一面を見抜く。','気になることがあると、つい首を突っ込んでしまう。']},

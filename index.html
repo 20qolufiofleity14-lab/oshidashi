@@ -555,11 +555,18 @@ const CARDS={
       if(blocked)praise('急所!');await atk(x,blocked?v.d*3:v.d,blocked)}},
   otoshiana:{n:'落とし穴',c:2,k:'skl',r:'r',t:'tile',ex:1,v:{rg:2},u:{c:1,rg:3},tx:v=>`${v.rg}マス以内の空きマスを穴にする。使うと消える`,
     fx:async(x,v)=>{B.g[x.y][x.x]=PIT;sfx('coll');shake('m');buildTiles();render();await sleep(150)}},
+  /* 12/14 追加：部員の新技（絵は仮にちび絵） */
+  kakenuke:{n:'駆け抜け',c:1,k:'def',r:'c',t:'self',v:{m:3,b:3},u:{m:4,b:6},tx:v=>`移動力+${v.m}。ブロック${v.b}`,fx:async(x,v)=>{addMove(v.m);gainBlock(v.b)}},
+  iai:{n:'居合',c:1,k:'atk',r:'u',t:'line',v:{d:7,rg:2},u:{d:10,rg:3},tx:v=>`まっすぐ${v.rg}マス以内の最初の敵に${v.d}ダメージ（押さない）`,
+    fx:async(x,v)=>{sfx('zap');praise('一閃!');await hit(x.u,v.d,B.pl)}},
+  shiori:{n:'しおり',c:0,k:'skl',r:'c',t:'self',v:{dr:1,b:3},u:{dr:2,b:3},tx:v=>`カードを${v.dr}枚引く。ブロック${v.b}`,fx:async(x,v)=>{gainBlock(v.b);draw(v.dr)}},
+  bakuhatsu:{n:'爆発実験',c:2,k:'atk',r:'r',t:'self',adj:1,ex:1,v:{d:5,p:2},u:{d:8,p:3},tx:v=>`隣のすべての敵に${v.d}ダメージ。それぞれ${v.p}マス押す。使うと消える`,
+    fx:async(x,v)=>{shake('m');praise('ドカーン!');for(const [e,d] of adjEnemies()){await atk({u:e,dir:d},v.d);if(e.alive)await push(e,d,pv(v.p))}}},
 };
 CARDS.mayoi={n:'迷い',c:99,k:'skl',r:'x',t:'none',v:{},u:{},tx:()=>'使えない。手札を1枚ふさぐ（店や道場で捨てられる）',fx:async()=>{}};
 const STARTER=['tsuki','tsuki','tsuki','tsuki','kamae','kamae','kamae','kamae','fumikomi','taiatari'];
 const GLYPH={tsuki:'突',kamae:'構',fumikomi:'歩',taiatari:'体',harite:'張',shihou:'払',seoi:'投',kusari:'鎖',ishi:'石',shouha:'波',irekae:'替',teppeki:'壁',
-  ukenagashi:'流',yochi:'読',kairiki:'力',iwaotoshi:'机',renda:'連',konshin:'魂',acchi:'向',shippu:'風',fukitobashi:'飛',tsunami:'潮',kyuusho:'急',otoshiana:'穴',mayoi:'迷'};
+  ukenagashi:'流',kakenuke:'駆',iai:'閃',shiori:'栞',bakuhatsu:'爆',yochi:'読',kairiki:'力',iwaotoshi:'机',renda:'連',konshin:'魂',acchi:'向',shippu:'風',fukitobashi:'飛',tsunami:'潮',kyuusho:'急',otoshiana:'穴',mayoi:'迷'};
 const KIND={atk:'攻',def:'守',skl:'技'};
 const RAR={s:'N',c:'R',u:'SR',r:'SSR',x:'N'};
 const rarOf=c=>RAR[CARDS[c.id].r]||'N';
@@ -580,6 +587,11 @@ if(!META.album){META.album={};if(META.wins>0)META.album.cg_selfie=1}/* 以前の
 const ASC=['','強敵のHP+20%','普通の敵のHP+10%','敵の攻撃+1','休憩の回復が25%に','最初のゴールド0・もらえるゴールド−20%','最大HP−6でスタート',
   '鬼校長のHP+20%・攻撃+2','敵が1体増えることがある','最初のデッキに「迷い」','敵の攻撃さらに+1'];
 const A=n=>!!run&&(run.asc||0)>=n;
+/* 部員レベル：挑戦するたびに経験値。レベルごとに最大HP+2、Lv5で最初のゴールド+30、Lv10で最初の「突き」1枚が＋に、Lv15でお守り1つ。今日の放課後には効かない */
+const LV_MAX=20;
+const lvOf=xp=>Math.min(LV_MAX,1+Math.floor(Math.sqrt((xp||0)/40)));
+const xpFor=lv=>40*(lv-1)*(lv-1);
+const lvPerks=lv=>[`最大HP+${(lv-1)*2}`].concat(lv>=5?['最初のゴールド+30']:[],lv>=10?['最初の「突き」1枚が＋']:[],lv>=15?['最初からお守り1つ']:[]);
 /* 毎月イベント：その月だけ遊べる高難度の8階。「ふつう」（本気度5相当）クリアでカードの特別絵柄、
    「激ムズ」（本気度10相当）クリアでその絵柄が金のキラ枠に。絵柄は図鑑でカードをタップして切り替え */
 const MEVENTS={
@@ -637,19 +649,19 @@ const MEMBERS={
     lines:{start:'作戦はわたしに任せて。守りは固めておくわ。',fall:'計算どおりね。',win:'上出来よ。'},
     unlock:null,prof:['生徒会長。成績は学年1位、運動は…秘密。','アカネとは幼なじみ。昔から振り回されている。','本当は甘いものに目がない。生徒会室の引き出しに常備。']},
   rin:{n:'剣崎リン',role:'剣道部',face:'img/pf_rin.webp',full:'img/rin.webp',col:'#3b5bd8',
-    perk:'一閃：攻撃カードのダメージ+2',cards:['harite','renda','kyuusho','konshin'],
+    perk:'一閃：攻撃カードのダメージ+2',cards:['harite','renda','kyuusho','konshin','iai'],
     lines:{start:'押し出しは剣と同じ。間合いが全てだ。',fall:'…一本。',win:'悪くない稽古だった。'},
     unlock:{ach:'elite',tx:'強敵に勝つ'},prof:['剣道部の主将。無口だが面倒見がいい。','竹刀は毎朝手入れする。','可愛いものが好きなのを隠している。']},
   hina:{n:'早瀬ヒナ',role:'陸上部',face:'img/pf_hina.webp',full:'img/hina.webp',col:'#d8892b',
-    perk:'俊足：毎ターンの移動力+1。移動で敵の隣に入るとブロック2',cards:['shippu','ukenagashi','fukitobashi','irekae'],
+    perk:'俊足：毎ターンの移動力+1。移動で敵の隣に入るとブロック2',cards:['shippu','ukenagashi','fukitobashi','irekae','kakenuke'],
     lines:{start:'よーいドン！ 走って押して、また走る！',fall:'はっや〜い！',win:'自己ベスト更新〜！'},
     unlock:{ach:'floor5',tx:'5階にたどり着く'},prof:['陸上部の短距離エース。','日焼けは勲章だと思っている。','テスト前だけユキに泣きつく。']},
   yuki:{n:'白石ユキ',role:'図書委員',face:'img/pf_yuki.webp',full:'img/yuki.webp',col:'#7aa0c8',
-    perk:'博識：毎ターン手札+1。戦闘の最初に「先読み」を1枚加える',cards:['yochi','kusari'],
+    perk:'博識：毎ターン手札+1。戦闘の最初に「先読み」を1枚加える',cards:['yochi','kusari','shiori'],
     lines:{start:'敵の動きは全部、本に書いてあります。',fall:'予定どおりです。',win:'しおりを挟んでおきますね。'},
     unlock:{ach:'ff3',tx:'1回の挑戦で同士討ちを3回'},prof:['図書委員。眼鏡を上げる癖がある。','年間300冊読む。','実は怖い話が苦手。']},
   ruru:{n:'天野ルル',role:'理科部',face:'img/pf_ruru.webp',full:'img/ruru.webp',col:'#ff6f9c',
-    perk:'実験：戦闘ごとに1回、空きマスを穴にできる（盤の下のボタン）',cards:['kairiki','iwaotoshi','otoshiana','tsunami'],
+    perk:'実験：戦闘ごとに1回、空きマスを穴にできる（盤の下のボタン）',cards:['kairiki','iwaotoshi','otoshiana','tsunami','bakuhatsu'],
     lines:{start:'実験開始〜！ 床、ちょっと抜いちゃうね？',fall:'実験成功〜♪',win:'データ取れた〜！'},
     unlock:{ach:'falls5',tx:'1回の挑戦で5体を穴に落とす'},prof:['理科部の唯一の部員。','白衣のポケットに何でも入っている。','爆発させた回数は数えていない。']},
 };
@@ -730,6 +742,9 @@ function newRun(partner='mio',mode='full',tier){
   run.map=genMap(mode==='daily'?6:mode==='event'?8:P['階の数']);
   // 相棒の技を1枚デッキへ
   const pc=MEMBERS[partner].cards.filter(cardOK);if(pc.length)run.deck.push({id:pick(pc),up:false});
+  if(mode!=='daily'){const lv=lvOf(META.xp);run.lv=lv;run.maxHp+=(lv-1)*2;run.hp+=(lv-1)*2;if(lv>=5)run.gold+=30;
+    if(lv>=10){const t=run.deck.find(c=>c.id==='tsuki');if(t)t.up=true}
+    if(lv>=15&&typeof RELICS!=='undefined'){const rs=Object.keys(RELICS).filter(k=>k!=='mawashi'&&!RELICS[k].boss&&!RELICS[k].shop);if(rs.length)run.relics.push(pick(rs))}}
   if(A(5))run.gold=0;
   if(A(6)){run.maxHp-=6;run.hp-=6}
   if(A(9))run.deck.push({id:'mayoi',up:false});
@@ -1534,6 +1549,8 @@ function showEnd(win,snap,spec){
         if(!h2||h2.art!==ph||(g2&&!h2.gold))run.evReward2={card:pc,gold:g2}}}
     if(win&&run.mode!=='daily'){META.wins++;ach('win1');if(run.mode!=='event'&&run.asc>=5)ach('asc5');if(run.mode!=='event'&&run.asc>=10)ach('asc10');if(run.deck.length<=8)ach('thin');
       if(run.mode!=='event'&&(run.asc||0)>=(META.ascOpen||0)&&META.ascOpen<10){META.ascOpen=(run.asc||0)+1;META.asc=META.ascOpen;run.ascUp=META.ascOpen}}
+    const lv0=lvOf(META.xp);run.xpGain=run.floorsDone*10+run.stats.kills*2+(run.stats.vx||0)*5+(win?60:0)+(run.asc||0)*(win?15:3);
+    META.xp=(META.xp||0)+run.xpGain;if(lvOf(META.xp)>lv0)run.lvUp=lvOf(META.xp);
     if(META.kills>=100)ach('kills100');saveMeta()}
   const na=(run.newAch||[]).map(id=>ACH.find(a=>a.id===id));
   const sc=scoreOf(win),rk=rankOf(sc),s=run.stats;
@@ -1552,6 +1569,7 @@ function showEnd(win,snap,spec){
     <p style="text-align:center">スコア ${sc}${nb?' <b style="color:var(--gold)">自己ベスト！</b>':''}</p>
     <div class="rew"><img src="${pm.face}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid ${pm.col}"><div>${pm.n}との絆 +${run.bondGain||0}${run.dailyFirst?'（今日の放課後 初クリア +3）':''}<br><small>累計 ${META.bond[PT()||'mio']||0}　${pm.lines.win&&win?'「'+pm.lines.win+'」':''}</small></div></div>
  ${run.evReward?`<div class="evbox"><b>🎀 イベントクリア！ 「${CARDS[run.evReward.e.card].n}」に${run.evReward.gold?'金のキラ枠':'特別絵柄'}がついた！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward.e.card,up:false})}</div>${run.evReward2?`<b>💜 ${MEMBERS[PT()].n}と組んだので「${CARDS[run.evReward2.card].n}」も特別絵柄に！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward2.card,up:false})}</div>`:''}<small>図鑑でカードをタップすると、元の絵柄に戻せます。</small></div>`:''}
+    <div class="rew" style="background:linear-gradient(90deg,#ff6f9c55,#b07bff55),var(--panel)">⭐ 経験値 +${run.xpGain||0}　部員レベル ${lvOf(META.xp)}${lvOf(META.xp)<LV_MAX?`<small>（次まで ${xpFor(lvOf(META.xp)+1)-META.xp}）</small>`:''}${run.lvUp?`<br><b style="color:#ffe27a">レベルアップ！ Lv${run.lvUp}：${lvPerks(run.lvUp).join('・')}</b>`:''}</div>
     ${run.ascUp?`<div class="rew" style="background:#4a1d10">🔥 本気度${run.ascUp}が解放された！（${ASC[run.ascUp]}）</div>`:''}
     ${na.length?`<div class="stats"><b>今回の実績</b><br>${na.map(a=>`${a.ic} ${a.n}${a.un?`（技「${CARDS[a.un].n}」解放）`:''}`).join('<br>')}</div>`:''}
     <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>やり直し ${run.retries}回</div>
@@ -1624,8 +1642,9 @@ function showTitle(){
       <button class="sub modebtn" id="daily" style="${dd&&dd.done?'':'background:#2f5a48'}">今日の放課後${dd&&dd.done?' ✓':''}<small>${dd&&dd.done?'今日はクリア済み（何度でも遊べる）':'全6階・日替わり（5〜10分）'}</small></button>
       ${evBox()}
       ${saved&&saved.ver===1?'<button class="sub" id="cont">つづきから</button>':''}
-      <div style="display:flex;gap:8px"><button class="sub" id="memb" style="flex:1">部員</button><button class="sub" id="zkb" style="flex:1">図鑑 ${Object.keys(META.seen).filter(k=>CARDS[k]&&k!=='mayoi').length}/24</button><button class="sub" id="albb" style="flex:1">写真 ${ALL_PHOTOS.filter(x=>(META.album||{})[x]).length}/${ALL_PHOTOS.length}</button></div>
+      <div style="display:flex;gap:8px"><button class="sub" id="memb" style="flex:1">部員</button><button class="sub" id="zkb" style="flex:1">図鑑 ${Object.keys(META.seen).filter(k=>CARDS[k]&&k!=='mayoi').length}/${Object.keys(CARDS).length-1}</button><button class="sub" id="albb" style="flex:1">写真 ${ALL_PHOTOS.filter(x=>(META.album||{})[x]).length}/${ALL_PHOTOS.length}</button></div>
       <div style="display:flex;gap:8px"><button class="sub" id="achb" style="flex:1">実績 ${ACH.filter(a=>META.ach[a.id]).length}/${ACH.length}</button><button class="sub" id="how" style="flex:1">遊び方</button></div></div>
+    <div class="best" style="color:#ffe27a;font-weight:800">⭐ 部員レベル ${lvOf(META.xp)}${lvOf(META.xp)<LV_MAX?`（次まで ${xpFor(lvOf(META.xp)+1)-(META.xp||0)}）`:'（最大）'}<br><small style="color:var(--muted);font-weight:700">${lvOf(META.xp)>1?lvPerks(lvOf(META.xp)).join('・'):'挑戦するたびに経験値。レベルが上がると最初から強くなる'}</small></div>
     <div class="best">${best?`自己ベスト ${best.score}（${best.rank}）${best.win?' 優勝':` ${best.floor}階まで`}`:'デッキ構築 × マス目タクティクス'}</div>
   </div><div id="modal"></div>`;
   // 最初の3分で面白さを（桜井 #017）：説明画面を挟まず、いきなり1戦目（チュートリアル込み）

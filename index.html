@@ -107,7 +107,7 @@ html.embed .title .logo{top:16px}
 #bscr.th-lab{background:linear-gradient(rgba(15,55,35,.72),rgba(10,35,25,.92)),url(img/bg_class.webp) center/cover}
 #bscr.th-roof{background:linear-gradient(rgba(60,20,40,.45),rgba(25,15,30,.88)),url(img/bg_sakura.webp) center/cover}
 #bscr.th-boss{background:linear-gradient(rgba(10,14,30,.72),rgba(10,14,30,.92)),url(img/bg_night.webp) center/cover}
-#ruru.on{background:#ff6f9c;color:#fff}
+#ruru.on,#tac.on{background:#ff6f9c;color:#fff}
 .upcmp{display:flex;align-items:center;justify-content:center;gap:8px}
 .upcmp>div{display:flex;flex-direction:column;align-items:center;gap:4px}.upcmp .card{width:92px;height:158px;flex:none}
 .upcmp small{color:var(--muted);font-weight:800;font-size:12px}.upcmp .arr{color:var(--gold);font-size:22px}
@@ -1072,11 +1072,10 @@ function intentText(e){const it=e.intent;if(!it)return'';
 /* ---------- ターン ---------- */
 function startTurn(first){
   B.turn++;run.stats.turns++;
-  B.block=(has('tate')?3:0)+(isP('mio')?4:isS('mio')?2:0)+(CB('風紀と剣')?3:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=CB('生徒会広報')?3:0;B.movedT=0;B.bakuE=0;
+  B.block=(has('tate')?3:0)+(isP('mio')?4:isS('mio')?2:0)+(CB('風紀と剣')?3:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=CB('生徒会広報')?3:0;B.movedT=0;B.bakuE=0;B.tacUsed=0;B.swapSel=false;
   B.energy=P['毎ターンのエネルギー']+(first&&has('hachimaki')?1:0)+(first&&isP('sora')?1:0);B.yd=0;
   B.move=P['毎ターンの移動力']+(has('waraji')?1:0)+(isP('hina')?1:0);
   draw(P['手札の枚数']+(has('tenugui')?1:0)+(isP('yuki')?1:0)+(CB('観察眼')&&!first&&enemies().some(e=>e.weak||e.vuln||e.stun)?1:0)+(first&&CB('一刀先読み')?2:0),true);
-  ensureAttack();
   B.busy=false;
   if(!first){banner('あなたの番');sfx('turn')}
   if(B.tut&&B.turn===1)B.tutStep=0;
@@ -1086,6 +1085,12 @@ function startTurn(first){
   render();
 }
 /* 手札に攻撃カードが1枚もなければ、山札（なければ捨て札）の攻撃カードと1枚入れ替える */
+/* 作戦タイム（12/17 Mdさん選択）：1ターン1回・動く前だけ。手札1枚を山札に戻し、攻撃カードを1枚引く。代わりにこのターンの移動力が0になる */
+function tacSwap(i){const o=B.hand.splice(i,1)[0];delete o.fresh;
+  let src=B.drawP,j=src.findIndex(c=>CARDS[c.id].k==='atk');if(j<0){src=B.disc;j=src.findIndex(c=>CARDS[c.id].k==='atk')}
+  B.drawP.splice(Math.floor(rand()*(B.drawP.length+1)),0,o);
+  if(j>=0){const a=src.splice(j,1)[0];a.fresh=1;B.hand.push(a)}else draw(1,true);
+  B.tacUsed=1;B.move=0;sfx('card');float(B.pl,'作戦！ 移動0','big');render()}
 function ensureAttack(){if(!B||!B.hand.length||B.tut)return;if(B.hand.some(c=>CARDS[c.id].k==='atk'))return;
   let src=B.drawP,i=src.findIndex(c=>CARDS[c.id].k==='atk');if(i<0){src=B.disc;i=src.findIndex(c=>CARDS[c.id].k==='atk')}if(i<0)return;
   const a=src.splice(i,1)[0];a.fresh=1;const j=B.hand.findIndex(c=>CARDS[c.id].k!=='atk');const o=B.hand.splice(j,1)[0];delete o.fresh;
@@ -1315,7 +1320,7 @@ function buildBattleDom(){
     <div id="bwrap"><div id="board" class="${B.theme.edge?'edge':''}" style="--T:${T}px"><div id="tiles"></div><div id="units"></div><div id="fx"></div></div></div>
     <div class="talk"><img class="face" id="face" src="${FACE.akane.smile}" alt=""><div class="info"><div class="who" id="who">アカネ</div><div id="info"></div></div></div>
     <div class="ctrl"><div class="orb" id="orb"></div><div class="mv" id="mv"></div><div class="sp"></div>
-      <button class="sub" id="pile" style="font-size:12px;padding:8px 8px">山札</button><button class="sub" id="undo">↶</button>${isPS('ruru')?'<button class="sub" id="ruru" style="font-size:12px;padding:8px 8px">穴</button>':''}<button id="endt">ターン終了</button></div>
+      <button class="sub" id="pile" style="font-size:12px;padding:8px 8px">山札</button><button class="sub" id="undo">↶</button><button class="sub" id="tac" style="font-size:12px;padding:8px 8px">作戦</button>${isPS('ruru')?'<button class="sub" id="ruru" style="font-size:12px;padding:8px 8px">穴</button>':''}<button id="endt">ターン終了</button></div>
     <div class="hand" id="hand"></div>${DEBUG?'<div class="dbg"><button id="dw">勝つ</button><button id="de">E+3</button><button id="dsp">速</button></div>':''}</div><div id="modal"></div>`;
   document.documentElement.style.setProperty('--T',T+'px');
   B.dom=true;buildTiles();
@@ -1323,6 +1328,8 @@ function buildBattleDom(){
   hudBind();
   $('#endt').onclick=()=>{ac();endTurn()};
   $('#undo').onclick=()=>undoMove();
+  $('#tac').onclick=()=>{if(B.busy||B.tacUsed)return;if(B.movedT){msg('作戦タイムは、動く前だけ使えます');sfx('bad');return}
+    B.swapSel=!B.swapSel;B.sel=-1;say('mio',B.swapSel?'作戦タイムね。手放すカードを1枚選んで。代わりに攻撃の技を引くわ。ただし、このターンはもう動けないわよ。':'作戦はやめておきましょう。',2600,'think');render()};
   if($('#ruru'))$('#ruru').onclick=()=>{if(B.busy||B.ruruUsed)return;B.ruruSel=!B.ruruSel;B.sel=-1;say('ruru',B.ruruSel?'どこに穴をあける〜？ 空いてるマスをタップ！':'やめとく〜',1600);render()};
   $('#pile').onclick=()=>showPiles();
   $('#tiles').onclick=ev=>{if(Date.now()-(window._noClick||0)<300)return;const t=ev.target.closest('.tile');if(t)tapTile(+t.dataset.x,+t.dataset.y)};
@@ -1405,6 +1412,7 @@ function bindDrag(){
 function tapCard(i){
   if(!B||B.busy||B.won||B.dead)return;ac();
   const c=B.hand[i];if(!c)return;
+  if(B.swapSel){B.swapSel=false;tacSwap(i);return}
   if(B.sel===i){if(CARDS[c.id].t==='self')return playCard(i);B.sel=-1;render();return}
   const why=playable(c);if(why){msg(why);sfx('bad');B.sel=-1;render();return}
   B.sel=i;B.focus=null;sfx('card');
@@ -1470,7 +1478,7 @@ function render(){
   const orb=$('#orb');orb.textContent=`${B.energy}/${P['毎ターンのエネルギー']}`;orb.classList.toggle('z',B.energy<=0);
   $('#mv').innerHTML=`👣${B.move}`;
   $('#pile').textContent=`山${B.drawP.length}/捨${B.disc.length}`;
-  $('#undo').disabled=!B.undo||B.busy;if($('#ruru')){$('#ruru').disabled=B.ruruUsed||B.busy;$('#ruru').classList.toggle('on',!!B.ruruSel)}
+  $('#undo').disabled=!B.undo||B.busy;if($('#tac')){$('#tac').disabled=B.tacUsed||B.busy||B.movedT;$('#tac').classList.toggle('on',!!B.swapSel)}if($('#ruru')){$('#ruru').disabled=B.ruruUsed||B.busy;$('#ruru').classList.toggle('on',!!B.ruruSel)}
   const anyPlay=B.hand.some(c=>!playable(c));
   $('#endt').classList.toggle('hl',!anyPlay&&!B.busy);$('#endt').disabled=B.busy;
   // 手札

@@ -418,6 +418,13 @@ button.sub{text-shadow:0 1px 0 #0006}
 .unit.dragging{opacity:.4}
 #hand .card,#board{touch-action:none}
 #hand img,#board img{-webkit-user-drag:none;user-drag:none}
+.mem{position:relative}.mem.pm{outline:3px solid #ff6f9c;box-shadow:0 0 16px #ff6f9c88}.mem.ps{outline:3px solid #5fd0ff;box-shadow:0 0 14px #5fd0ff77}
+.mem .tag2{position:absolute;right:8px;top:6px;font-size:11px;font-weight:900;border-radius:999px;padding:2px 8px;background:#ff6f9c;color:#fff}
+.mem.ps .tag2{background:#3aa8e0}
+.selbar{position:sticky;bottom:0;display:flex;flex-direction:column;gap:6px;padding:8px 0;background:linear-gradient(transparent,#24163a 30%);z-index:3}
+.selbar:empty{display:none}
+.combo{font-size:13px;font-weight:800;text-align:center;border-radius:12px;padding:6px 10px;background:linear-gradient(90deg,#ff6f9c,#b07bff);color:#fff}
+.combo.lk{background:#ffffff1a;color:#d6c4ef}
 </style>
 </head>
 <body>
@@ -651,6 +658,7 @@ const monthKey=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+
 const curEvent=()=>MEVENTS[new Date().getMonth()+1];
 const skinOf=id=>{const sk=(META.skins||{})[id];return sk&&!(META.skinOff||{})[id]?sk:null};
 const ACH=[
+  ...['mio','rin','hina','yuki','ruru','sora','yoru'].map(k=>({id:'best_'+k,ic:'💞',n:'親友：'+({mio:'ミオ',rin:'リン',hina:'ヒナ',yuki:'ユキ',ruru:'ルル',sora:'ソラ',yoru:'ヨル'})[k],d:`絆を${60}まで深める`})),
   {id:'vx10',ic:'🌈',n:'色違いハンター',d:'強化個体（色違いの敵）を通算10体倒す'},
   {id:'shinboss',ic:'👑',n:'真・鬼校長を倒せ',d:'強化版のボス「真・鬼校長」を倒す（本気度8以上か、イベント激ムズで出る）'},
   {id:'fall1',ic:'🕳️',n:'はじめての穴',d:'敵を穴に落とす'},
@@ -742,6 +750,24 @@ function pickPhoto(k){const pool=PHOTOS[k]||PHOTOS.mio;const al=META.album||{};
   const fresh=pool.filter(x=>!al[x]);
   if(fresh.length)return fresh[0];const bn=BONUS.find(b=>b.p.includes(k)&&!al[b.id]);if(bn)return bn.id;return pool[Math.floor(Math.random()*pool.length)]}
 const isP=k=>PT()===k;
+/* サブ（2人目の相棒 12/17）：固有の力が弱めにつく。isS=サブ、isPS=メインかサブ */
+const SB=()=>run&&run.sub;const isS=k=>SB()===k;const isPS=k=>isP(k)||isS(k);
+/* 組み合わせボーナス：2人とも絆15以上で解放（どちらがメインでもよい） */
+const COMBO_BOND=15;
+const COMBOS=[
+  {p:['yuki','sora'],n:'観察眼',tx:'状態異常の敵がいるターンは、カードを1枚多く引く'},
+  {p:['rin','hina'],n:'疾風剣',tx:'移動したあとの攻撃ダメージ+2'},
+  {p:['mio','yoru'],n:'生徒会広報',tx:'毎ターン「反撃3」がつく'},
+  {p:['mio','ruru'],n:'実験許可証',tx:'穴あけボタンが戦闘ごとに2回使える'},
+  {p:['hina','ruru'],n:'爆走実験',tx:'敵を穴に落とすとエネルギー+1（1ターン1回）'},
+  {p:['rin','yuki'],n:'一刀先読み',tx:'戦闘の最初にカードを2枚多く引く'},
+  {p:['sora','yoru'],n:'特ダネ写真',tx:'状態異常の敵を倒すとゴールド+6'},
+  {p:['mio','rin'],n:'風紀と剣',tx:'毎ターンのはじめにブロック+3'}];
+const comboOf=(a,b)=>a&&b?COMBOS.find(c=>c.p.includes(a)&&c.p.includes(b)&&a!==b):null;
+const comboOpen=c=>!!c&&c.p.every(k=>(META.bond[k]||0)>=COMBO_BOND);
+const CB=n=>{if(!run||!run.sub)return false;const c=comboOf(run.partner,run.sub);return !!c&&c.n===n&&comboOpen(c)};
+/* 絆の段階：30で「その人の技」が最初から強化済み、60で実績「親友」 */
+const BOND_UP=30,BOND_BEST=60;
 
 /* ---------------- お守り ---------------- */
 const RELICS={
@@ -780,14 +806,16 @@ const bossVar=()=>run.mode==='event'?run.tier==='hard':(run.asc||0)>=8;
 /* =====================================================================
    ラン（1回の挑戦）
    ===================================================================== */
-function newRun(partner='mio',mode='full',tier){
+function newRun(partner='mio',mode='full',tier,sub){
   const asc=mode==='daily'?0:mode==='event'?EV_TIER[tier||'norm'].asc:Math.min(META.asc||0,META.ascOpen||0);
   if(mode==='daily'||mode==='event'){const k=mode==='daily'?todayKey():'ev'+monthKey()+tier;let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))|0;RNG=seeded(h)}else RNG=Math.random;
   run={hp:P['初期HP'],maxHp:P['初期HP'],gold:50,deck:STARTER.map(id=>({id,up:false})),relics:['mawashi'],asc,newAch:[],partner,mode,tier:mode==='event'?(tier||'norm'):null,ev:mode==='event'?monthKey():null,day:mode==='daily'?todayKey():null,
     map:null,pos:null,stats:{kills:0,falls:0,ff:0,maxColl:0,turns:0,maxChain:0},retries:0,floorsDone:0,ver:1};
   run.map=genMap(mode==='daily'?6:mode==='event'?8:P['階の数']);
   // 相棒の技を1枚デッキへ
-  const pc=MEMBERS[partner].cards.filter(cardOK);if(pc.length)run.deck.push({id:pick(pc),up:false});
+  run.sub=sub&&sub!==partner&&MEMBERS[sub]?sub:null;
+  const pc=MEMBERS[partner].cards.filter(cardOK);if(pc.length)run.deck.push({id:pick(pc),up:(META.bond[partner]||0)>=BOND_UP});
+  if(run.sub){const sc=MEMBERS[run.sub].cards.filter(cardOK);if(sc.length)run.deck.push({id:pick(sc),up:(META.bond[run.sub]||0)>=BOND_UP})}
   if(mode!=='daily'){const lv=lvOf(META.xp);run.lv=lv;run.maxHp+=(lv-1)*2;run.hp+=(lv-1)*2;if(lv>=5)run.gold+=30;
     if(lv>=10){const t=run.deck.find(c=>c.id==='tsuki');if(t)t.up=true}
     if(lv>=15&&typeof RELICS!=='undefined'){const rs=Object.keys(RELICS).filter(k=>k!=='mawashi'&&!RELICS[k].boss&&!RELICS[k].shop);if(rs.length)run.relics.push(pick(rs))}}
@@ -936,8 +964,8 @@ function startBattle(kind,spec){
   for(const e of spec.ens)spawn(e.k,e.x,e.y,false,e.face);
   // 山札
   B.drawP=shuffle(run.deck.map(c=>({...c})));
-  if(isP('yuki'))B.drawP.push({id:'yochi',up:false,temp:1});
-  B.ruruUsed=false;B.chain=0;
+  if(isPS('yuki'))B.drawP.push({id:'yochi',up:false,temp:1});
+  B.ruruUsed=false;B.ruruN=CB('実験許可証')?2:1;B.chain=0;
   if(B.tut){const order=['tsuki','tsuki','kamae','fumikomi','kamae'];const rest=B.drawP.slice();B.drawP=[];
     for(const id of order){const i=rest.findIndex(c=>c.id===id);if(i>=0)B.drawP.push(rest.splice(i,1)[0])}B.drawP=rest.concat(B.drawP.reverse())}
   buildBattleDom();
@@ -1044,10 +1072,11 @@ function intentText(e){const it=e.intent;if(!it)return'';
 /* ---------- ターン ---------- */
 function startTurn(first){
   B.turn++;run.stats.turns++;
-  B.block=(has('tate')?3:0)+(isP('mio')?4:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=0;
+  B.block=(has('tate')?3:0)+(isP('mio')?4:isS('mio')?2:0)+(CB('風紀と剣')?3:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=CB('生徒会広報')?3:0;B.movedT=0;B.bakuE=0;
   B.energy=P['毎ターンのエネルギー']+(first&&has('hachimaki')?1:0)+(first&&isP('sora')?1:0);B.yd=0;
   B.move=P['毎ターンの移動力']+(has('waraji')?1:0)+(isP('hina')?1:0);
-  draw(P['手札の枚数']+(has('tenugui')?1:0)+(isP('yuki')?1:0),true);
+  draw(P['手札の枚数']+(has('tenugui')?1:0)+(isP('yuki')?1:0)+(CB('観察眼')&&!first&&enemies().some(e=>e.weak||e.vuln||e.stun)?1:0)+(first&&CB('一刀先読み')?2:0),true);
+  ensureAttack();
   B.busy=false;
   if(!first){banner('あなたの番');sfx('turn')}
   if(B.tut&&B.turn===1)B.tutStep=0;
@@ -1056,6 +1085,11 @@ function startTurn(first){
     else if(B.turn===1&&curFloor()<=1&&PT()&&PT()!=='mio')say(PT(),MEMBERS[PT()].lines.start,2600)}
   render();
 }
+/* 手札に攻撃カードが1枚もなければ、山札（なければ捨て札）の攻撃カードと1枚入れ替える */
+function ensureAttack(){if(!B||!B.hand.length||B.tut)return;if(B.hand.some(c=>CARDS[c.id].k==='atk'))return;
+  let src=B.drawP,i=src.findIndex(c=>CARDS[c.id].k==='atk');if(i<0){src=B.disc;i=src.findIndex(c=>CARDS[c.id].k==='atk')}if(i<0)return;
+  const a=src.splice(i,1)[0];a.fresh=1;const j=B.hand.findIndex(c=>CARDS[c.id].k!=='atk');const o=B.hand.splice(j,1)[0];delete o.fresh;
+  B.drawP.splice(Math.floor(rand()*(B.drawP.length+1)),0,o);B.hand.push(a)}
 function draw(n,fresh){
   for(let i=0;i<n;i++){
     if(!B.drawP.length){if(!B.disc.length)break;B.drawP=shuffle(B.disc);B.disc=[]}
@@ -1136,8 +1170,9 @@ async function hit(u,d,src,o={}){
 }
 async function kill(u){
   if(u.pl){u.hp=0;B.dead=true;flash();shake('l');sfx('lose');render();await sleep(500);return}
-  u.alive=false;run.stats.kills++;if(isP('yoru')&&(B.yd||0)<2&&enemies().length>1){B.yd=(B.yd||0)+1;draw(1)}
-  if(u.def&&u.def.vx){run.gold+=12+(isP('sora')?12:0);run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
+  u.alive=false;run.stats.kills++;if(isPS('yoru')&&(B.yd||0)<(isP('yoru')?2:1)&&enemies().length>1){B.yd=(B.yd||0)+1;draw(1)}
+  if(CB('特ダネ写真')&&(u.weak||u.vuln||u.stun)){run.gold+=6;float(u,'+6G','big')}
+  if(u.def&&u.def.vx){run.gold+=12+(isPS('sora')?12:0);run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
   sfx('kill');removeEl(u,'die');flash();await sleep(160);render();
 }
 function collDmg(){return P['衝突ダメージ']+(has('mawashi')?1:0)+(has('chikaraishi')?2:0)+B.kairiki}
@@ -1193,7 +1228,7 @@ async function fall(u,edge){
     if(!u.pl){praise('落ちた!');ach('boss_pit')}
     await hit(u,dmg,null,{big:1});return;
   }
-  u.alive=false;run.stats.falls++;sfx('fall');removeEl(u,'fall');cutin('落としたっ！','img/cut_akane.webp');if(PT()&&rand()<.45)say(PT(),MEMBERS[PT()].lines.fall,1500);else say('akane',line('fall'),1600,'laugh');ach('fall1');if(run.stats.falls>=5)ach('falls5');
+  u.alive=false;run.stats.falls++;if(CB('爆走実験')&&!B.bakuE){B.bakuE=1;B.energy++;float(B.pl,'⚡+1','big')}sfx('fall');removeEl(u,'fall');cutin('落としたっ！','img/cut_akane.webp');if(PT()&&rand()<.45)say(PT(),MEMBERS[PT()].lines.fall,1500);else say('akane',line('fall'),1600,'laugh');ach('fall1');if(run.stats.falls>=5)ach('falls5');
   if(has('jizo')){heal(3)}
   await sleep(330);render();
 }
@@ -1207,7 +1242,7 @@ async function throwBack(u,dir){
   u.el.querySelector('.tok').style.transform='';shake('s');
   if(B.g[ty][tx]===PIT)await fall(u);
 }
-async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+(isP('rin')?2:0)+(B.str||0),p,{big})}
+async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+(isP('rin')?2:isS('rin')?1:0)+(B.str||0)+(CB('疾風剣')&&B.movedT?2:0),p,{big})}
 async function shoot(x){const p=B.pl;const el=document.createElement('div');el.className='don';el.textContent='●';el.style.fontSize='16px';
   el.style.left=(p.x+.5)*T+'px';el.style.top=(p.y+.5)*T+'px';el.style.transition='left .12s linear,top .12s linear';$('#fx').appendChild(el);
   sfx('move');await sleep(16);el.style.left=(x.u.x+.5)*T+'px';el.style.top=(x.u.y+.5)*T+'px';await sleep(120);el.remove()}
@@ -1258,7 +1293,8 @@ async function movePl(x,y){
   const path=[];let k=x+','+y;while(k&&k!==B.pl.x+','+B.pl.y){const s=R.get(k);path.unshift(s);k=s.prev}
   for(const s of path){B.pl.x=s.x;B.pl.y=s.y;place(B.pl);sfx('move');await sleep(65);await enterTile(B.pl);if(B.dead)return gameOver()}
   B.move-=v.d;B.busy=false;
-  if(isP('hina')&&adjEnemies().length&&!B.hinaBlk){B.hinaBlk=1;gainBlock(2)}
+  B.movedT=1;
+  if(isPS('hina')&&adjEnemies().length&&!B.hinaBlk){B.hinaBlk=1;gainBlock(2)}
   if(B.tut&&B.tutStep===0)B.tutStep=1;
   render();
 }
@@ -1279,7 +1315,7 @@ function buildBattleDom(){
     <div id="bwrap"><div id="board" class="${B.theme.edge?'edge':''}" style="--T:${T}px"><div id="tiles"></div><div id="units"></div><div id="fx"></div></div></div>
     <div class="talk"><img class="face" id="face" src="${FACE.akane.smile}" alt=""><div class="info"><div class="who" id="who">アカネ</div><div id="info"></div></div></div>
     <div class="ctrl"><div class="orb" id="orb"></div><div class="mv" id="mv"></div><div class="sp"></div>
-      <button class="sub" id="pile" style="font-size:12px;padding:8px 8px">山札</button><button class="sub" id="undo">↶</button>${isP('ruru')?'<button class="sub" id="ruru" style="font-size:12px;padding:8px 8px">穴</button>':''}<button id="endt">ターン終了</button></div>
+      <button class="sub" id="pile" style="font-size:12px;padding:8px 8px">山札</button><button class="sub" id="undo">↶</button>${isPS('ruru')?'<button class="sub" id="ruru" style="font-size:12px;padding:8px 8px">穴</button>':''}<button id="endt">ターン終了</button></div>
     <div class="hand" id="hand"></div>${DEBUG?'<div class="dbg"><button id="dw">勝つ</button><button id="de">E+3</button><button id="dsp">速</button></div>':''}</div><div id="modal"></div>`;
   document.documentElement.style.setProperty('--T',T+'px');
   B.dom=true;buildTiles();
@@ -1329,7 +1365,7 @@ function msg(t){B.msg=t;render();setTimeout(()=>{if(B&&B.msg===t){B.msg='';rende
 function tapTile(x,y){
   if(!B||B.busy||B.won||B.dead)return;ac();
   const p=B.pl,u=unitAt(x,y);
-  if(B.ruruSel){if(!u&&walk(B.g[y][x])){B.ruruSel=false;B.ruruUsed=true;B.g[y][x]=PIT;sfx('boom');shake('m');buildTiles();say('ruru','ぽっかーん♪',1400);render()}else{B.ruruSel=false;render()}return}
+  if(B.ruruSel){if(!u&&walk(B.g[y][x])){B.ruruSel=false;B.ruruN=(B.ruruN||1)-1;B.ruruUsed=B.ruruN<=0;B.g[y][x]=PIT;sfx('boom');shake('m');buildTiles();say('ruru','ぽっかーん♪',1400);render()}else{B.ruruSel=false;render()}return}
   if(B.sel>=0){
     const c=B.hand[B.sel];const d=CARDS[c.id];
     if(d.t==='self'&&u===p)return playCard(B.sel);
@@ -1496,8 +1532,8 @@ window.giveUp=()=>{if(B&&!B.busy){B.pl.hp=0;B.dead=true;gameOver()}};
 function rollCards(n,elite){
   const w=elite?{c:40,u:45,r:15}:{c:60,u:32,r:8};
   const pool=Object.keys(CARDS).filter(k=>CARDS[k].r!=='s'&&CARDS[k].r!=='x'&&cardOK(k));const out=[];
-  const pc=PT()?MEMBERS[PT()].cards.filter(k=>pool.includes(k)):[];
-  if(pc.length&&rand()<.55){out.push(pick(pc))}  // 相棒の技が出やすい
+  const pc=PT()?MEMBERS[PT()].cards.filter(k=>pool.includes(k)):[];const sc=SB()?MEMBERS[SB()].cards.filter(k=>pool.includes(k)):[];
+  if(pc.length&&rand()<.55){out.push(pick(pc))}else if(sc.length&&rand()<.35){out.push(pick(sc))}  // 相棒の技が出やすい
   while(out.length<n){let s=rand()*100;const r=s<w.c?'c':s<w.c+w.u?'u':'r';const cs=pool.filter(k=>CARDS[k].r===r&&!out.includes(k));if(cs.length)out.push(pick(cs))}
   return out.map(id=>({id,up:rand()<.08}));
 }
@@ -1613,7 +1649,12 @@ function gameOver(){
 function showEnd(win,snap,spec){
   clearRun();
   if(!run.metaDone){run.metaDone=1;META.kills+=run.stats.kills;META.falls+=run.stats.falls;META.ff+=run.stats.ff;
-    const pk=PT()||'mio';const gain=run.floorsDone+(win?5:0);run.bondGain=gain;META.bond[pk]=(META.bond[pk]||0)+gain;
+    const pk=PT()||'mio';const gain=run.floorsDone+(win?5:0);run.bondGain=gain;const b0=META.bond[pk]||0;META.bond[pk]=b0+gain;
+    if(run.sub){const sg=Math.ceil(gain/2);run.subGain=sg;META.bond[run.sub]=(META.bond[run.sub]||0)+sg}
+    run.bondNews=[];[pk,run.sub].filter(Boolean).forEach(k=>{const b=META.bond[k]||0;const prev=k===pk?b0:b-run.subGain;
+      if(prev<BOND_UP&&b>=BOND_UP)run.bondNews.push(`${MEMBERS[k].n}の技が最初から強化済みに`);
+      if(prev<BOND_BEST&&b>=BOND_BEST){run.bondNews.push(`${MEMBERS[k].n}と親友に！`);ach('best_'+k)}
+      COMBOS.filter(c=>c.p.includes(k)).forEach(c=>{const o=c.p.find(x=>x!==k);if(prev<COMBO_BOND&&b>=COMBO_BOND&&(META.bond[o]||0)>=COMBO_BOND)run.bondNews.push(`組み合わせ「${c.n}」解放（${c.p.map(x=>MEMBERS[x].n.slice(2)).join('＋')}）`)})});
     if(win){META.memWins=META.memWins||{};META.memWins[pk]=1;if(Object.keys(MEMBERS).every(k=>META.memWins[k]))ach('allmem')}
     if(run.mode==='daily'){const d=META.daily[run.day]||{};const first=win&&!d.done;
       META.daily[run.day]={done:d.done||win,score:Math.max(d.score||0,scoreOf(win))};
@@ -1648,7 +1689,8 @@ function showEnd(win,snap,spec){
     <p style="text-align:center;font-weight:700;margin-top:-4px">${win?`「やったー！ 優勝だよ、${PHOTO_CALL[PT()||'mio']}！」`:'「次は作戦を変えましょう。…まだいけるわね、アカネ？」'}</p>
     <div class="rank">${rk}</div><p style="text-align:center;font-weight:800;font-size:18px;color:var(--gold);margin-top:-6px">${clubOf(sc)}</p>
     <p style="text-align:center">スコア ${sc}${nb?' <b style="color:var(--gold)">自己ベスト！</b>':''}</p>
-    <div class="rew"><img src="${pm.face}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid ${pm.col}"><div>${pm.n}との絆 +${run.bondGain||0}${run.dailyFirst?'（今日の放課後 初クリア +3）':''}<br><small>累計 ${META.bond[PT()||'mio']||0}　${pm.lines.win&&win?'「'+pm.lines.win+'」':''}</small></div></div>
+    <div class="rew"><img src="${pm.face}" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid ${pm.col}"><div>${pm.n}との絆 +${run.bondGain||0}${run.sub?`　${MEMBERS[run.sub].n} +${run.subGain||0}`:''}${run.dailyFirst?'（今日の放課後 初クリア +3）':''}<br><small>累計 ${META.bond[PT()||'mio']||0}　${pm.lines.win&&win?'「'+pm.lines.win+'」':''}</small></div></div>
+ ${(run.bondNews||[]).length?`<div class="rew" style="background:linear-gradient(90deg,#ff6f9c66,#ffd23f44),var(--panel)">💞 ${run.bondNews.join('<br>💞 ')}</div>`:''}
  ${run.evReward?`<div class="evbox"><b>🎀 イベントクリア！ 「${CARDS[run.evReward.e.card].n}」に${run.evReward.gold?'金のキラ枠':'特別絵柄'}がついた！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward.e.card,up:false})}</div>${run.evReward2?`<b>💜 ${MEMBERS[PT()].n}と組んだので「${CARDS[run.evReward2.card].n}」も特別絵柄に！</b><div style="display:flex;justify-content:center;margin-top:6px">${cardHtml({id:run.evReward2.card,up:false})}</div>`:''}<small>図鑑でカードをタップすると、元の絵柄に戻せます。</small></div>`:''}
     <div class="rew" style="background:linear-gradient(90deg,#ff6f9c55,#b07bff55),var(--panel)">⭐ 経験値 +${run.xpGain||0}　部員レベル ${lvOf(META.xp)}${lvOf(META.xp)<LV_MAX?`<small>（次まで ${xpFor(lvOf(META.xp)+1)-META.xp}）</small>`:''}${run.lvUp?`<br><b style="color:#ffe27a">レベルアップ！ Lv${run.lvUp}：${lvPerks(run.lvUp).join('・')}</b>`:''}</div>
     ${run.ascUp?`<div class="rew" style="background:#4a1d10">🔥 本気度${run.ascUp}が解放された！（${ASC[run.ascUp]}）</div>`:''}
@@ -1663,7 +1705,9 @@ function showEnd(win,snap,spec){
 }
 function memberCard(k,sel){const m=MEMBERS[k];const ok=memberOK(k);
   return `<button class="mem ${ok?'':'lock'}" data-k="${k}" style="--mc:${m.col}"><img src="${m.face}" alt=""><div><b>${ok?m.n:'？？？'}</b> <span style="font-size:12px;color:${m.col};font-weight:800">${m.role}</span>
-   <small>${ok?m.perk:'解放条件：'+m.unlock.tx}</small>${ok?`<span class="bd">絆 ${META.bond[k]||0}${META.memWins&&META.memWins[k]?'　🏆':''}</span>`:''}</div></button>`}
+   <small>${ok?m.perk:'解放条件：'+m.unlock.tx}</small>${ok?`<small style="color:#ffb3d1">サブのとき：${SUBPERK[k]}</small><span class="bd">絆 ${META.bond[k]||0}${(META.bond[k]||0)>=BOND_BEST?' 💞親友':(META.bond[k]||0)>=BOND_UP?' ✨技強化':''}${META.memWins&&META.memWins[k]?'　🏆':''}</span>`:''}</div></button>`}
+const SUBPERK={mio:'毎ターンのはじめにブロック2',rin:'攻撃カードのダメージ+1',hina:'移動で敵の隣に入るとブロック2',yuki:'戦闘の最初に「先読み」を1枚加える',
+  ruru:'穴あけボタンが使える',sora:'強化個体を倒すとゴールド+12',yoru:'敵を倒すとカードを1枚引く（1ターン1回）'};
 let SEL_TIER='norm';
 function evBox(){const e=curEvent(),r=(META.events||{})[monthKey()]||{},m=new Date().getMonth()+1,nx=MEVENTS[m%12+1];
   return `<div class="evbox"><b>🎀 ${m}月のイベント「${e.n}」</b><br><small>${e.tx}。クリアで「${CARDS[e.card].n}」が特別絵柄に（激ムズは金のキラ枠）。ミオと組むと「掌波」も</small>
@@ -1674,10 +1718,21 @@ function showSelect(mode,tier){
   B=null;if(tier)SEL_TIER=tier;const ev=curEvent();
   app.innerHTML=`<div class="scr"><div class="panel"><h2 style="font-size:24px">${mode==='daily'?'今日の放課後':mode==='event'?`🎀 ${ev.n}`:'相棒を選ぶ'}</h2>
     <p style="text-align:center;font-size:13px;color:var(--muted)">${mode==='daily'?'今日だけの6階。毎日同じ盤面で、初クリアで絆+3。':mode==='event'?`今月だけの8階・${EV_TIER[SEL_TIER].n}（本気度${EV_TIER[SEL_TIER].asc}相当）。相棒を選んでね。`:'選んだ部員の技が出やすくなり、固有の力が付きます。'}</p>
+    <p style="text-align:center;font-size:12px;color:#ffb3d1;margin:-4px 0 0">1人目のタップで<b>メイン</b>、2人目で<b>サブ</b>（サブは固有の力が弱めにつく・なしでもOK）</p>
     ${Object.keys(MEMBERS).map(k=>memberCard(k)).join('')}
+    <div class="selbar" id="selbar"></div>
     <button class="sub" id="back">もどる</button></div></div><div id="modal"></div>`;
+  const S={m:null,s:null};
+  const upd=()=>{document.querySelectorAll('.mem').forEach(b=>{const k=b.dataset.k;b.classList.toggle('pm',S.m===k);b.classList.toggle('ps',S.s===k);
+      const t=b.querySelector('.tag2');if(t)t.remove();if(S.m===k||S.s===k){const e=document.createElement('span');e.className='tag2';e.textContent=S.m===k?'メイン':'サブ';b.appendChild(e)}});
+    const c=comboOf(S.m,S.s);const bar=$('#selbar');
+    bar.innerHTML=S.m?`${c?`<div class="combo ${comboOpen(c)?'':'lk'}">🤝 組み合わせ「${c.n}」${comboOpen(c)?'：'+c.tx:`（2人とも絆${COMBO_BOND}で解放：${c.tx}）`}</div>`:''}
+      <button id="gogo">${MEMBERS[S.m].n.slice(2)}${S.s?'＋'+MEMBERS[S.s].n.slice(2):''}で始める</button>`:'';
+    if($('#gogo'))$('#gogo').onclick=()=>{ac();sfx('win');newRun(S.m,mode,mode==='event'?SEL_TIER:undefined,S.s);showMap()}};
   document.querySelectorAll('.mem').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(!memberOK(k)){sfx('bad');return}
-    ac();sfx('win');newRun(k,mode,mode==='event'?SEL_TIER:undefined);showMap()});
+    ac();sfx('card');
+    if(S.m===k){S.m=S.s;S.s=null}else if(S.s===k){S.s=null}else if(!S.m){S.m=k}else{S.s=k}
+    upd()});
   $('#back').onclick=()=>showTitle();
 }
 function showMembers(){
@@ -1688,6 +1743,8 @@ function showMembers(){
     const th=[0,5,15];
     return `<div class="prof"><img src="${m.full}" alt=""><div><b>${m.n}</b> <small style="color:${m.col}">${m.role}</small>　<small class="bd" style="color:var(--gold)">絆 ${b}</small>
       <ul style="padding-left:18px;margin:6px 0;font-size:13px">${m.prof.map((t,i)=>b>=th[i]?`<li>${t}</li>`:`<li class="lk">🔒 絆${th[i]}で解放</li>`).join('')}</ul><small style="color:var(--muted)">${m.perk}</small></div></div>`}).join('<hr style="border:0;border-top:1px solid #fff2;margin:4px 0">')}
+    <h3 style="margin-top:8px">組み合わせボーナス</h3><p style="font-size:12px;color:var(--muted);margin:0">メインとサブにこの2人を選ぶと発動。2人とも絆${COMBO_BOND}で解放。絆${BOND_UP}でその人の技が最初から強化済み、絆${BOND_BEST}で親友。</p>
+    ${COMBOS.map(c=>`<div class="combo ${comboOpen(c)?'':'lk'}" style="text-align:left">${comboOpen(c)?'🤝':'🔒'} ${c.p.map(x=>MEMBERS[x].n.slice(2)).join('＋')}「${c.n}」<br><small>${c.tx}</small></div>`).join('')}
     <button onclick="closeModal()">閉じる</button>`)}
 function showZukan(){
   const ids=Object.keys(CARDS).filter(k=>k!=='mayoi');const n=ids.filter(k=>META.seen[k]).length;

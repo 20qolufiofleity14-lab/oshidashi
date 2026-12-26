@@ -428,6 +428,19 @@ button.sub{text-shadow:0 1px 0 #0006}
 .selbar:empty{display:none}
 .combo{font-size:13px;font-weight:800;text-align:center;border-radius:12px;padding:6px 10px;background:linear-gradient(90deg,#ff6f9c,#b07bff);color:#fff}
 .combo.lk{background:#ffffff1a;color:#d6c4ef}
+/* 12/26 おまけ目標・押し先の予告 */
+#objb{position:absolute;top:-4px;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;font-size:11.5px;font-weight:800;padding:2px 10px;border-radius:999px;background:#000c;color:#fff;border:1.5px solid #ffd23f88;pointer-events:auto;cursor:pointer;max-width:96%;overflow:hidden;text-overflow:ellipsis}
+#objb.ok{background:linear-gradient(90deg,#2f8a5a,#1f6a48);border-color:#9fffc8;animation:pulse 1s 3}
+#objb.ng{background:#3a3a3acc;color:#bbb;border-color:#777;text-decoration:line-through}
+.objrew{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 12px;font-weight:800;background:linear-gradient(90deg,#2f8a5a99,#ffd23f44),var(--panel);border:1.5px solid #9fffc8}
+.objrew.ng{background:#0006;border-color:#666;color:#aaa;font-weight:700}
+#pvl{position:absolute;inset:0;pointer-events:none;z-index:4}
+#pvl .pd{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffe14a;box-shadow:0 0 0 2px #0008,0 0 8px #ffe14a}
+#pvl .pd.c{background:#ff9a3d;box-shadow:0 0 0 2px #0008,0 0 8px #ff9a3d}
+#pvl .pm{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:900;color:#fff;padding:1px 5px;border-radius:8px;background:#000d;border:1.5px solid #ffe14a;white-space:nowrap;line-height:1.3}
+#pvl .pm.fall{background:#b0142b;border-color:#fff;font-size:12px}
+#pvl .pm.kill{background:#7a2533;border-color:#ffd23f}
+#pvl .pm.col{background:#5a3a10;border-color:#ffb347}
 </style>
 </head>
 <body>
@@ -681,6 +694,7 @@ const ACH=[
   {id:'daily3',ic:'📅',n:'放課後の常連',d:'今日の放課後を3日クリア'},
   {id:'allmem',ic:'🌸',n:'部員そろい踏み',d:'全員と1回ずつ優勝する'},
   {id:'kills100',ic:'⚔️',n:'百人斬り',d:'累計100体を倒す'},
+  {id:'obj20',ic:'🎯',n:'欲張り部員',d:'おまけ目標を通算20回達成する'},
 ];
 const LOCK={};ACH.forEach(a=>{if(a.un)LOCK[a.un]=a.id});
 const cardOK=id=>!LOCK[id]||!!META.ach[LOCK[id]];
@@ -787,6 +801,36 @@ const RELICS={
 };
 const rimg=(k,sz=22)=>`<img src="img/r_${RELICS[k].im}.webp" alt="${RELICS[k].n}" style="width:${sz}px;height:${sz}px;object-fit:contain;vertical-align:middle">`;
 const has=k=>run&&run.relics.includes(k);
+
+/* ---------------- おまけ目標（12/26）：1戦ごとに「欲張るか、安全に勝つか」を選ばせる（桜井：リスクとリターン） ---------------- */
+const OBJ={
+  quick:{ic:'⏱',tx:o=>`${o.n}ターン以内に勝つ`,mk:sp=>({n:sp.kind==='elite'?4:sp.kind==='boss'?6:3}),ok:sp=>true,done:()=>false,fail:o=>B.turn>o.n,win:o=>B.turn<=o.n,prog:o=>`${Math.min(B.turn,o.n)}/${o.n}`},
+  falls:{ic:'🕳',tx:o=>`${o.n}体を穴${B&&B.theme&&B.theme.edge?'・場外':''}に落とす`,mk:sp=>({n:Math.min(2,sp.ens.filter(e=>!EN[e.k].boss).length)}),ok:sp=>sp.kind!=='boss'&&(sp.g.some(r=>r.includes(PIT))||themeOf(curFloor()).edge),done:o=>(B.oFalls||0)>=o.n,prog:o=>`${Math.min(B.oFalls||0,o.n)}/${o.n}`},
+  ff:{ic:'🤝',tx:()=>'同士討ちを1回させる',mk:()=>({n:1}),ok:sp=>sp.ens.length>=2,done:()=>(B.oFF||0)>=1,prog:()=>`${Math.min(B.oFF||0,1)}/1`},
+  nohit:{ic:'🍃',tx:()=>'ダメージを受けずに勝つ',mk:()=>({}),ok:sp=>sp.kind!=='boss',done:()=>false,fail:()=>!!B.hurt,win:()=>!B.hurt,prog:()=>''},
+  chain:{ic:'🎳',tx:()=>'2連鎖以上を起こす',mk:()=>({n:2}),ok:sp=>sp.ens.length>=2,done:()=>(B.oChain||0)>=2,prog:()=>''},
+  env:{ic:'💥',tx:()=>'机・壁・薬品のダメージでとどめを刺す',mk:()=>({n:1}),ok:sp=>sp.kind!=='boss',done:()=>(B.oEnv||0)>=1,prog:()=>''},
+  few:{ic:'🃏',tx:o=>`技を${o.n}枚以内で勝つ`,mk:sp=>({n:sp.ens.length*2+(sp.kind==='elite'?2:sp.kind==='boss'?4:1)}),ok:sp=>true,done:()=>false,fail:o=>(B.oCards||0)>o.n,win:o=>(B.oCards||0)<=o.n,prog:o=>`${B.oCards||0}/${o.n}`},
+};
+/* 報酬：見えるところに吊るす（桜井 #023）。ボス戦はスコア */
+const OREW={gold:{ic:'💰',tx:'ゴールド+30'},card:{ic:'🃏',tx:'技をもう1枚覚える'},up:{ic:'✨',tx:'ランダムに1枚強化'},heal:{ic:'💗',tx:'HP+10'},score:{ic:'🏆',tx:'スコア+300'}};
+function pickObj(sp){
+  if(sp.tut)return null;
+  const ks=Object.keys(OBJ).filter(k=>OBJ[k].ok(sp));if(!ks.length)return null;
+  const k=pick(ks);const o=Object.assign({k},OBJ[k].mk(sp));
+  o.rw=sp.kind==='boss'?'score':pick(sp.kind==='elite'?['card','up','up','gold']:['gold','gold','card','up','heal']);
+  return o;
+}
+const objDef=()=>B&&B.obj?OBJ[B.obj.k]:null;
+function objState(){const o=B&&B.obj,d=objDef();if(!o)return null;if(B.objOK)return'ok';if(B.objNG)return'ng';return''}
+function objCheck(){// 途中で決まるものはその場で知らせる
+  const o=B&&B.obj,d=objDef();if(!o||B.objOK||B.objNG)return;
+  if(d.done(o)){B.objOK=1;sfx('coin');praise('おまけ達成!');float(B.pl,'🎯達成','big')}
+  else if(d.fail&&d.fail(o)){B.objNG=1;float(B.pl,'おまけ失敗…','')}
+}
+function objText(){const o=B.obj,d=objDef();const st=objState();const pg=d.prog(o);
+  return `🎯 ${d.ic} ${d.tx(o)}${pg&&!st?`（${pg}）`:''} ${st==='ok'?'✓':st==='ng'?'✗':'→ '+OREW[o.rw].ic}`}
+function objHelp(){const o=B.obj,d=objDef();modal(`<h3>🎯 おまけ目標</h3><p style="text-align:center;font-weight:800">${d.ic} ${d.tx(o)}</p><p>達成して勝つと<b>${OREW[o.rw].ic} ${OREW[o.rw].tx}</b>。<br>失敗しても普通に勝てばOK。欲張るかどうかはあなた次第。</p><button onclick="closeModal()">閉じる</button>`)}
 
 /* ---------------- 敵（一言で言える性格に 桜井 #204） ---------------- */
 const EN={
@@ -937,9 +981,10 @@ function encounter(kind){
   return pick([['knight','archer','goblin'],['mage','knight','goblin'],['archer','archer','goblin','bomber'],['knight','mage','bomber'],['goblin','goblin','archer','mage']]);
 }
 function makeSpec(kind){
-  if(kind!=='tut'&&A(8)&&kind==='battle'&&rand()<.35){const sp=_makeSpec(kind);if(sp.ens.length<4){const free=[];for(let y=0;y<3;y++)for(let x=0;x<N;x++)if(walk(sp.g[y][x])&&!sp.ens.some(e=>e.x===x&&e.y===y))free.push({x,y});if(free.length){const f=pick(free);sp.ens.push({k:'goblin',x:f.x,y:f.y,face:2})}}return sp}
-  return _makeSpec(kind);
+  if(kind!=='tut'&&A(8)&&kind==='battle'&&rand()<.35){const sp=_makeSpec(kind);if(sp.ens.length<4){const free=[];for(let y=0;y<3;y++)for(let x=0;x<N;x++)if(walk(sp.g[y][x])&&!sp.ens.some(e=>e.x===x&&e.y===y))free.push({x,y});if(free.length){const f=pick(free);sp.ens.push({k:'goblin',x:f.x,y:f.y,face:2})}}return withObj(sp)}
+  return withObj(_makeSpec(kind));
 }
+function withObj(sp){sp.obj=pickObj(sp);return sp}
 function _makeSpec(kind){
   if(kind==='tut'){
     const g=Array.from({length:N},()=>Array(N).fill(FLOOR));
@@ -969,6 +1014,7 @@ function startBattle(kind,spec){
   B.drawP=shuffle(run.deck.map(c=>({...c})));
   if(isPS('yuki'))B.drawP.push({id:'yochi',up:false,temp:1});
   B.ruruUsed=false;B.ruruN=CB('実験許可証')?2:1;B.chain=0;
+  B.obj=spec.obj?Object.assign({},spec.obj):null;B.oFalls=0;B.oFF=0;B.oChain=0;B.oEnv=0;B.oCards=0;B.objOK=0;B.objNG=0;
   if(B.tut){const order=['tsuki','tsuki','kamae','fumikomi','kamae'];const rest=B.drawP.slice();B.drawP=[];
     for(const id of order){const i=rest.findIndex(c=>c.id===id);if(i>=0)B.drawP.push(rest.splice(i,1)[0])}B.drawP=rest.concat(B.drawP.reverse())}
   buildBattleDom();
@@ -1165,7 +1211,7 @@ async function hit(u,d,src,o={}){
   const big=dealt>=10||o.big;
   hitmark(u,big);float(u,'-'+dealt,big?'big':'');
   if(u.pl)sfx('hurt');else sfx(big?'big':'hit');
-  if(src&&!src.pl&&!u.pl&&src!==u){run.stats.ff++;cutin('同士討ち！','smug');say('akane',line('ff'),1600,'smug');if(run.stats.ff>=3)ach('ff3')}
+  if(src&&!src.pl&&!u.pl&&src!==u){run.stats.ff++;B.oFF=(B.oFF||0)+1;cutin('同士討ち！','smug');say('akane',line('ff'),1600,'smug');if(run.stats.ff>=3)ach('ff3')}
   if(u.pl){B.hurt=true;if(dealt>=8)say('akane',line('hurt'),1400,'smug')}
   // ヒットストップ：受けた側を大きく、与えた側を小さく震わせる（桜井 #047）
   const hs=big?P['ヒットストップ大ms']:dealt>=5?P['ヒットストップ中ms']:P['ヒットストップ小ms'];
@@ -1173,7 +1219,7 @@ async function hit(u,d,src,o={}){
   shake(big?'m':'s');
   render();
   await sleep(hs);
-  if(u.hp<=0)await kill(u);
+  if(u.hp<=0){if(!src&&!u.pl)B.oEnv=(B.oEnv||0)+1;await kill(u)}
   if(u.pl&&u.alive&&B.thorns>0&&src&&!src.pl&&src.alive&&src!==u){float(u,'反撃!','big');await hit(src,B.thorns,u)}
 }
 async function kill(u){
@@ -1197,7 +1243,7 @@ async function collide(u,o,nx,ny){
 }
 async function chainBonus(){
   const n=B.chain||0;B.chain=0;if(n<1||!B||B.dead)return;
-  const k=n+1;META.bestChain=Math.max(META.bestChain||0,k);saveMeta();if(k>=3)ach('chain3');
+  const k=n+1;B.oChain=Math.max(B.oChain||0,k);META.bestChain=Math.max(META.bestChain||0,k);saveMeta();if(k>=3)ach('chain3');
   cutin(k+'連鎖っ！','img/cut_akane.webp');gainBlock(k*2);B.energy+=k>=3?1:0;
   say(PT()&&PT()!=='mio'?PT():'akane',k>=3?'連鎖でエネルギー+1、ブロック+'+k*2+'！':'連鎖ボーナスでブロック+'+k*2+'！',1500,'laugh');
 }
@@ -1236,7 +1282,7 @@ async function fall(u,edge){
     if(!u.pl){praise('落ちた!');ach('boss_pit')}
     await hit(u,dmg,null,{big:1});return;
   }
-  u.alive=false;run.stats.falls++;if(CB('爆走実験')&&!B.bakuE){B.bakuE=1;B.energy++;float(B.pl,'⚡+1','big')}sfx('fall');removeEl(u,'fall');cutin('落としたっ！','img/cut_akane.webp');if(PT()&&rand()<.45)say(PT(),MEMBERS[PT()].lines.fall,1500);else say('akane',line('fall'),1600,'laugh');ach('fall1');if(run.stats.falls>=5)ach('falls5');
+  u.alive=false;run.stats.falls++;B.oFalls=(B.oFalls||0)+1;if(CB('爆走実験')&&!B.bakuE){B.bakuE=1;B.energy++;float(B.pl,'⚡+1','big')}sfx('fall');removeEl(u,'fall');cutin('落としたっ！','img/cut_akane.webp');if(PT()&&rand()<.45)say(PT(),MEMBERS[PT()].lines.fall,1500);else say('akane',line('fall'),1600,'laugh');ach('fall1');if(run.stats.falls>=5)ach('falls5');
   if(has('jizo')){heal(3)}
   await sleep(330);render();
 }
@@ -1250,13 +1296,67 @@ async function throwBack(u,dir){
   u.el.querySelector('.tok').style.transform='';shake('s');
   if(B.g[ty][tx]===PIT)await fall(u);
 }
-async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+(isP('rin')?2:isS('rin')?1:0)+(B.str||0)+(CB('疾風剣')&&B.movedT?2:0),p,{big})}
+const atkBonus=()=>(isP('rin')?2:isS('rin')?1:0)+(B.str||0)+(CB('疾風剣')&&B.movedT?2:0);
+async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+atkBonus(),p,{big})}
 async function shoot(x){const p=B.pl;const el=document.createElement('div');el.className='don';el.textContent='●';el.style.fontSize='16px';
   el.style.left=(p.x+.5)*T+'px';el.style.top=(p.y+.5)*T+'px';el.style.transition='left .12s linear,top .12s linear';$('#fx').appendChild(el);
   sfx('move');await sleep(16);el.style.left=(x.u.x+.5)*T+'px';el.style.top=(x.u.y+.5)*T+'px';await sleep(120);el.remove()}
 async function drop(x,y){const el=document.createElement('div');el.className='don';el.textContent='▬';el.style.fontSize='40px';el.style.color='#c98b4e';el.style.left=(x+.5)*T+'px';el.style.top=(y-1)*T+'px';
   el.style.transition='top .14s ease-in';$('#fx').appendChild(el);await sleep(16);el.style.top=(y+.5)*T+'px';await sleep(140);el.remove();sfx('coll');shake('m')}
 const pv=p=>p>0?p+(has('ootsuchi')?1:0):0;
+
+/* ---------- 押し先の予告（12/26）：押したらどうなるかを先に見せる（同じ情報で考えさせる 桜井 #228） ---------- */
+const isHeavy=u=>!!(u&&u.def&&u.def.heavy);
+function simPush(u,d,n,S,chain){
+  if(!u||n<=0||S.dead.has(u))return;
+  if(isHeavy(u))n=Math.min(n,1);
+  let x=u.x,y=u.y,extra=0;const hpOf=v=>S.hp.has(v)?S.hp.get(v):v.hp;
+  const dmgTo=(v,dm,tx)=>{const h=hpOf(v)-(v.vuln>0?Math.ceil(dm*1.5):dm);S.hp.set(v,h);if(h<=0){S.dead.add(v);return tx+' 撃破'}return tx};
+  const mv=(nx,ny)=>{S.occ.delete(x+','+y);x=nx;y=ny;S.occ.set(x+','+y,u);S.dots.push({x,y,c:chain})};
+  for(let i=0;i<n;i++){
+    const nx=x+DX[d],ny=y+DY[d];
+    if(!inB(nx,ny)&&B.theme&&B.theme.edge){
+      if(u.def&&u.def.boss){S.marks.push({x,y,t:'col',tx:dmgTo(u,P['ボスが穴に落ちた時のダメージ'],'⬇'+P['ボスが穴に落ちた時のダメージ'])})}
+      else{S.dead.add(u);S.marks.push({x:x+DX[d]*.45,y:y+DY[d]*.45,t:'fall',tx:'⬇場外'})}return}
+    if(!inB(nx,ny)||solid(B.g[ny][nx])){let cd=collDmg();if(inB(nx,ny)&&B.g[ny][nx]===SHELF)cd+=3;S.marks.push({x:x+DX[d]*.42,y:y+DY[d]*.42,t:'col',tx:dmgTo(u,cd,'💥'+cd)});return}
+    const o=S.occ.get(nx+','+ny);
+    if(o){const cd=collDmg();S.marks.push({x:x+DX[d]*.5,y:y+DY[d]*.5,t:'col',tx:'💥'+cd});dmgTo(u,cd,'');if(!o.pl){dmgTo(o,cd,'');if(!S.dead.has(o))simPush(o,d,1,S,true)}
+      if(S.dead.has(u))S.marks.push({x,y,t:'kill',tx:'撃破'});if(o&&S.dead.has(o))S.marks.push({x:o.x,y:o.y,t:'kill',tx:'撃破'});return}
+    mv(nx,ny);
+    if(B.g[ny][nx]===PIT){if(u.def&&u.def.boss){S.marks.push({x,y,t:'col',tx:dmgTo(u,P['ボスが穴に落ちた時のダメージ'],'⬇'+P['ボスが穴に落ちた時のダメージ'])});S.occ.delete(x+','+y);S.occ.set(u.x+','+u.y,u)}
+      else{S.dead.add(u);S.marks.push({x,y,t:'fall',tx:'⬇落'})}return}
+    if(B.g[ny][nx]===HAZ){const t=dmgTo(u,3,'☠3');S.marks.push({x,y,t:'col',tx:t});if(S.dead.has(u))return}
+    if(B.g[ny][nx]===SLIDE&&extra<4&&i===n-1){extra++;n++}
+  }
+}
+function previewCard(c,only){
+  const S={dots:[],marks:[],occ:new Map(),hp:new Map(),dead:new Set()};
+  B.units.forEach(u=>{if(u.alive)S.occ.set(u.x+','+u.y,u)});
+  const d=CARDS[c.id],v=cv(c),p=B.pl,id=c.id;
+  const viaAtk=!['kusari','ishi','shouha','iai','satsuei','iwaotoshi'].includes(id);
+  const hitDmg=(u,raw)=>{if(raw<=0)return 0;let x=raw+(viaAtk?atkBonus():id==='satsuei'?(B.str||0):0);return u.vuln>0?Math.ceil(x*1.5):x};
+  const strike=(t,raw,times=1)=>{let h=t.u.hp;for(let i=0;i<times;i++)h-=hitDmg(t.u,raw);S.hp.set(t.u,h);if(h<=0){S.dead.add(t.u);S.marks.push({x:t.u.x,y:t.u.y,t:'kill',tx:'撃破'});return false}return true};
+  const raw=t=>{if(id==='kyuusho'){const bx=t.u.x+DX[t.dir],by=t.u.y+DY[t.dir];return(!inB(bx,by)||solid(B.g[by][bx])||!!unitAt(bx,by))?v.d*3:v.d}if(id==='ougi')return((B.played||0)+1)*v.m;return v.d||0};
+  if(only&&d.t==='self'&&!d.adj&&id!=='tsunami')return S;
+  if(d.t==='self'&&d.adj){for(const [e,dir] of adjEnemies()){if(strike({u:e},v.d||0)&&v.p)simPush(e,dir,pv(v.p),S)}return S}
+  if(id==='tsunami'){enemies().sort((a,b)=>man(b,p)-man(a,p)).forEach(e=>{const dx=e.x-p.x,dy=e.y-p.y;const dir=Math.abs(dx)>=Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);simPush(e,dir,pv(v.p),S)});return S}
+  if(d.t!=='adj'&&d.t!=='line'&&!(d.t==='any'))return S;
+  for(const t of (only?[only]:cardTargets(c))){if(!t.u)continue;
+    if(id==='kusari'){const k=man(t.u,p)-1;let x=t.u.x,y=t.u.y;for(let i=0;i<k;i++){x-=DX[t.dir];y-=DY[t.dir];S.dots.push({x,y})}const sv={x:t.u.x,y:t.u.y};t.u.x=x;t.u.y=y;strike(t,v.d);t.u.x=sv.x;t.u.y=sv.y;continue}
+    const alive=strike(t,raw(t),id==='renda'?3:1);if(!alive)continue;
+    if(id==='seoi'&&!isHeavy(t.u)){const back=(t.dir+2)%4,tx=p.x+DX[back],ty=p.y+DY[back];
+      if(!inB(tx,ty)||solid(B.g[ty][tx])||unitAt(tx,ty)){const cd=collDmg();const h=(S.hp.get(t.u)??t.u.hp)-(t.u.vuln>0?Math.ceil(cd*1.5):cd);if(h<=0)S.dead.add(t.u);S.marks.push({x:t.u.x,y:t.u.y,t:h<=0?'kill':'col',tx:'💥'+cd+(h<=0?' 撃破':'')})}
+      else{S.dots.push({x:tx,y:ty});if(B.g[ty][tx]===PIT){S.dead.add(t.u);S.marks.push({x:tx,y:ty,t:'fall',tx:'⬇落'})}}continue}
+    if(v.p&&t.dir!=null)simPush(t.u,t.dir,pv(v.p),S);
+  }
+  return S;
+}
+function drawPreview(){const L=$('#pvl');if(!L)return;
+  if(B.sel<0||B.busy||!B.hand[B.sel]){if(L.innerHTML)L.innerHTML='';return 0}
+  const S=previewCard(B.hand[B.sel]);
+  L.innerHTML=S.dots.map(o=>`<i class="pd ${o.c?'c':''}" style="left:${(o.x+.5)*T}px;top:${(o.y+.5)*T}px"></i>`).join('')+
+    S.marks.map(m=>`<b class="pm ${m.t}" style="left:${(m.x+.5)*T}px;top:${(m.y+.5)*T}px">${m.tx}</b>`).join('');
+  return S.dots.length+S.marks.length}
 
 /* ---------- 自分の操作 ---------- */
 function reachMap(){if(B.move<=0)return new Map();const R=bfs(B.pl,B.move);R.delete(B.pl.x+','+B.pl.y);return R}
@@ -1283,7 +1383,7 @@ async function playCard(i,tg){
   const c=B.hand[i];if(!c)return;
   const why=playable(c);if(why){msg(why);sfx('bad');return}
   B.busy=true;B.sel=-1;B.undo=null;B.focus=null;
-  B.energy-=ccost(c);B.hand.splice(i,1);sfx('card');B.played=(B.played||0)+1;
+  B.energy-=ccost(c);B.hand.splice(i,1);sfx('card');B.played=(B.played||0)+1;B.oCards=(B.oCards||0)+1;
   render();
   B.chain=0;
   META.seen[c.id]=1;
@@ -1310,6 +1410,8 @@ function undoMove(){if(!B.undo||B.busy)return;B.pl.x=B.undo.x;B.pl.y=B.undo.y;B.
 function checkWin(){
   if(B.won||enemies().length)return false;
   B.won=true;B.busy=true;run.hp=Math.max(1,B.pl.hp);
+  if(B.obj&&!B.objNG){const d=objDef();if(B.objOK||(d.win&&d.win(B.obj))){B.objOK=1;praise('おまけ達成!')}}
+  run.lastObj=B.obj?{o:B.obj,ok:!!B.objOK}:null;
   (async()=>{await sleep(250);flash();sfx('win');banner('勝ち!');say('mio',line('win'),1500,'closed');await sleep(700);winBattle()})();
   return true;
 }
@@ -1320,7 +1422,7 @@ function buildBattleDom(){
   const wide=matchMedia('(min-width:1000px) and (min-aspect-ratio:4/3)').matches;
   T=wide?Math.floor(Math.min(110,(app.clientWidth-460-40)/N,(app.clientHeight-80)/N)):Math.floor(Math.min(64,(Math.min(app.clientWidth,480)-20)/N,(app.clientHeight-432)/N));T=Math.max(T,40);
   app.innerHTML=`<div class="scr th-${B.themeKey}" id="bscr" style="overflow:hidden">${hudHtml(true)}
-    <div id="bwrap"><div id="board" class="${B.theme.edge?'edge':''}" style="--T:${T}px"><div id="tiles"></div><div id="units"></div><div id="fx"></div></div></div>
+    <div id="bwrap">${B.obj?'<div id="objb"></div>':''}<div id="board" class="${B.theme.edge?'edge':''}" style="--T:${T}px"><div id="tiles"></div><div id="units"></div><div id="pvl"></div><div id="fx"></div></div></div>
     <div class="talk"><img class="face" id="face" src="${FACE.akane.smile}" alt=""><div class="info"><div class="who" id="who">アカネ</div><div id="info"></div></div></div>
     <div class="ctrl"><div class="orb" id="orb"></div><div class="mv" id="mv"></div><div class="sp"></div>
       <button class="sub" id="pile" style="font-size:12px;padding:8px 8px">山札</button><button class="sub" id="undo">↶</button><button class="sub" id="tac" style="font-size:12px;padding:8px 8px">作戦</button>${isPS('ruru')?'<button class="sub" id="ruru" style="font-size:12px;padding:8px 8px">穴</button>':''}<button id="endt">ターン終了</button></div>
@@ -1335,6 +1437,7 @@ function buildBattleDom(){
     B.swapSel=!B.swapSel;B.sel=-1;say('mio',B.swapSel?'作戦タイムね。手放すカードを1枚選んで。代わりに攻撃の技を引くわ。ただし、このターンはもう動けないわよ。':'作戦はやめておきましょう。',2600,'think');render()};
   if($('#ruru'))$('#ruru').onclick=()=>{if(B.busy||B.ruruUsed)return;B.ruruSel=!B.ruruSel;B.sel=-1;say('ruru',B.ruruSel?'どこに穴をあける〜？ 空いてるマスをタップ！':'やめとく〜',1600);render()};
   $('#pile').onclick=()=>showPiles();
+  if($('#objb'))$('#objb').onclick=()=>objHelp();
   $('#tiles').onclick=ev=>{if(Date.now()-(window._noClick||0)<300)return;const t=ev.target.closest('.tile');if(t)tapTile(+t.dataset.x,+t.dataset.y)};
   $('#hand').onclick=ev=>{if(Date.now()-(window._noClick||0)<300)return;const c=ev.target.closest('.card');if(c)tapCard(+c.dataset.i)};
   bindDrag();
@@ -1445,6 +1548,7 @@ function render(){
     if(B.sel>=0&&CARDS[B.hand[B.sel].id].t==='self'&&x===p.x&&y===p.y)el.classList.add('tg');
     if(B.ruruSel&&walk(B.g[y][x])&&!unitAt(x,y))el.classList.add('tg');
   });
+  const pvN=drawPreview();
   // 駒
   const es=enemies();
   B.units.forEach(u=>{if(!u.el||!u.alive)return;
@@ -1459,6 +1563,8 @@ function render(){
       st.innerHTML=(u.weak?`<i class="w">弱${u.weak}</i>`:'')+(u.vuln?`<i class="v">脆${u.vuln}</i>`:'')+(u.stun?'<i class="s">痺</i>':'');
       const o=dm[u.x+','+u.y];u.el.classList.toggle('warn',!!(o&&o.dmg&&o.who.some(w=>w!==u)))}
   });
+  if(B.obj&&!B.won)objCheck();
+  const ob=$('#objb');if(ob){ob.textContent=objText();ob.className=objState()||''}
   // 情報行（ヘルプ文は用語を避け、やることを書く 桜井 #238）
   let h='';
   const TUT=['まずは移動！ <span class="hint">光ってるマスをタップして、上の小鬼の目の前まで行こっ</span>',
@@ -1468,7 +1574,7 @@ function render(){
     '敵同士ぶつけたり、岩に<b>ドン!</b>したり、<span class="hint">他の敵の攻撃マスに押し込む</span>のも強いよ！'];
   let who='akane',mood=B.sel>=0?'shout':(B.tut&&B.tutStep===2?'laugh':'smile');
   if(B.msg)h=`<b>${esc(B.msg)}</b>`;
-  else if(B.sel>=0){const c=B.hand[B.sel];h=`<b>${cname(c)}</b>（${ccost(c)}）${ctext(c)}<br><span class="hint">${CARDS[c.id].t==='self'?'もう一度タップで使う':'黄色く光る所をタップ'}</span>`}
+  else if(B.sel>=0){const c=B.hand[B.sel];h=`<b>${cname(c)}</b>（${ccost(c)}）${ctext(c)}<br><span class="hint">${CARDS[c.id].t==='self'?'もう一度タップで使う':'黄色く光る所をタップ'}${pvN?'　●は押した後の動き・⬇は落ちる':''}</span>`}
   else if(B.focus&&B.focus.alive){const e=B.focus;h=`<img src="img/e_${e.def.img||e.k}.webp" alt="" style="float:right;height:46px;margin:-4px -4px 0 6px"><b>${e.def.n}</b> HP ${e.hp}/${e.maxHp}　次：${intentText(e)}<br><small>${e.def.tr}</small>`}
   else if(B.say){h=esc(B.say.t);who=B.say.who;mood=B.say.mood}
   else if(B.tut&&B.tutStep!=null&&B.tutStep<5)h=TUT[B.tutStep];
@@ -1530,6 +1636,8 @@ function showHelp(){modal(`<h3>遊び方</h3><div class="howto" style="max-width
   <p>↔️ 敵の攻撃は<b>敵の向き</b>で決まる。押したり入れ替えたりすると攻撃の向きもずれる → <b>敵同士で当てられる</b>。</p>
   <p>💥 押した敵が机（岩）・壁・他の駒にぶつかると<b>衝突ダメージ</b>（両方に）。</p>
   <p>👣 毎ターン2マス歩ける（無料）。⚡ カードはエネルギーを使う。🛡 ブロックは次のターンのはじめに消える。</p>
+  <p>🎯 戦闘ごとに<b>おまけ目標</b>が1つ出る（盤の上）。達成して勝つとゴールドや強化などがもらえる。失敗しても普通に勝てばOK。</p>
+  <p>🟡 カードを選ぶと、押した敵が<b>どこまで動くか（●）</b>、<b>落ちるか（⬇）</b>、<b>ぶつかるか（💥）</b>が盤に出る。</p>
   <p>🔗 押した敵が別の敵にぶつかると、その敵も1マス押される（ドミノ押し）。連鎖するとブロックやエネルギーがもらえる。</p>
   <p>🏫 階ごとに舞台が変わる：体育館は滑る床、図書室は崩れる本棚、理科室は薬品、屋上は盤の外へ落とせる。</p>
   <p>🟪 紫＝場所が固定の雷。🟧 オレンジ＝自爆の範囲。🟩 緑＝手下が出てくる所。</p>
@@ -1556,19 +1664,31 @@ function winBattle(){
   if(has('yakusou'))run.hp=Math.min(run.maxHp,run.hp+5);
   run.floorsDone=curFloor()+1;
   B=null;
-  if(kind==='boss')return showEnd(true);
+  if(kind==='boss'){const ob=run.lastObj;run.lastObj=null;if(ob&&ob.ok){run.stats.obj=(run.stats.obj||0)+1;run.stats.objBoss=1;META.objN=(META.objN||0)+1;saveMeta();if(META.objN>=20)ach('obj20')}return showEnd(true)}
   const g=gainGold(kind==='elite'?28+rnd(10):12+rnd(9));
   const relic=kind==='elite'?rollRelic():null;if(relic)run.relics.push(relic);
   const cards=rollCards(3,kind==='elite');
+  const ob=run.lastObj;run.lastObj=null;let obH='',extraCard=false;
+  if(ob){const d=OBJ[ob.o.k],rw=OREW[ob.o.rw];
+    if(ob.ok){run.stats.obj=(run.stats.obj||0)+1;META.objN=(META.objN||0)+1;saveMeta();if(META.objN>=20)ach('obj20');let note='';
+      if(ob.o.rw==='gold')note=`+${gainGold(30)}ゴールド`;
+      else if(ob.o.rw==='heal'){run.hp=Math.min(run.maxHp,run.hp+10);note='HP+10'}
+      else if(ob.o.rw==='up'){const c=shuffle(run.deck.filter(c=>!c.up&&CARDS[c.id].r!=='x'&&CARDS[c.id].t!=='none'))[0];if(c){c.up=true;note=`「${CARDS[c.id].n}」が「${cname(c)}」に強化`}else note=`+${gainGold(30)}ゴールド`}
+      else if(ob.o.rw==='card'){extraCard=true;note='技をもう1枚覚えられる'}
+      obH=`<div class="objrew">🎯 <div>おまけ達成！ ${d.ic} ${d.tx(ob.o)}<br><small>${rw.ic} ${note}</small></div></div>`}
+    else obH=`<div class="objrew ng">🎯 <div>おまけ ${d.ic} ${d.tx(ob.o)}…失敗<br><small>次の戦闘でまた狙える</small></div></div>`}
   app.innerHTML=`<div class="scr">${hudHtml()}<div class="panel"><h2>勝ち！</h2>
-    <div class="rew">💰 ${g}ゴールド</div>
+    <div class="rew">💰 ${g}ゴールド</div>${obH}
     ${relic?`<div class="rew" style="background:#4a3a14">${rimg(relic,40)} <div>お守り「${RELICS[relic].n}」<br><small>${RELICS[relic].tx}</small></div></div>`:''}
     <p style="text-align:center;font-weight:800">技を1つ覚える</p>
     <div class="choices">${cards.map((c,i)=>cardHtml(c,`data-i="${i}"`)).join('')}</div>
     <button class="sub" id="skip">覚えない</button></div></div><div id="modal"></div>`;
   hudBind();
-  document.querySelectorAll('.choices .card').forEach(el=>el.onclick=()=>{run.deck.push(cards[+el.dataset.i]);sfx('coin');showMap()});
-  $('#skip').onclick=()=>showMap();
+  const next=()=>{if(!extraCard)return showMap();extraCard=false;const c2=rollCards(3,kind==='elite');
+    $('.panel p:last-of-type').textContent='🎯 おまけ：もう1枚覚える';$('.choices').innerHTML=c2.map((c,i)=>cardHtml(c,`data-i="${i}"`)).join('');bind(c2)};
+  const bind=cs=>document.querySelectorAll('.choices .card').forEach(el=>el.onclick=()=>{run.deck.push(cs[+el.dataset.i]);sfx('coin');next()});
+  bind(cards);
+  $('#skip').onclick=()=>next();
 }
 function pickCard(title,filter,cb){
   const list=run.deck.map((c,i)=>({c,i})).filter(o=>filter(o.c));
@@ -1648,7 +1768,8 @@ function showEvent(){B=null;
 /* =====================================================================
    終わり・タイトル
    ===================================================================== */
-function scoreOf(win){const s=run.stats;return Math.round((run.floorsDone*100+s.falls*15+s.ff*25+s.kills*5+(win?1000:0)-run.retries*80)*(1+.1*(run.asc||0)))}
+function scoreOf(win){const s=run.stats;return Math.round((run.floorsDone*100+s.falls*15+s.ff*25+s.kills*5+(s.obj||0)*40+(s.objBoss?300:0)+(win?1000:0)-run.retries*80)*(1+.1*(run.asc||0))*(1+ruleScore()))}
+const ruleScore=()=>0;
 function rankOf(sc){return sc>=1700?'S':sc>=1200?'A':sc>=700?'B':'C'}
 /* スコアは部の称号で見せる（桜井 #003 スコアの見せ方） */
 const CLUB=[[0,'帰宅部'],[400,'同好会'],[800,'地区大会出場'],[1200,'県大会出場'],[1700,'全国大会出場'],[2400,'伝説の部長']];
@@ -1706,7 +1827,7 @@ function showEnd(win,snap,spec){
     <div class="rew" style="background:linear-gradient(90deg,#ff6f9c55,#b07bff55),var(--panel)">⭐ 経験値 +${run.xpGain||0}　部員レベル ${lvOf(META.xp)}${lvOf(META.xp)<LV_MAX?`<small>（次まで ${xpFor(lvOf(META.xp)+1)-META.xp}）</small>`:''}${run.lvUp?`<br><b style="color:#ffe27a">レベルアップ！ Lv${run.lvUp}：${lvPerks(run.lvUp).join('・')}</b>`:''}</div>
     ${run.ascUp?`<div class="rew" style="background:#4a1d10">🔥 本気度${run.ascUp}が解放された！（${ASC[run.ascUp]}）</div>`:''}
     ${na.length?`<div class="stats"><b>今回の実績</b><br>${na.map(a=>`${a.ic} ${a.n}${a.un?`（技「${CARDS[a.un].n}」解放）`:''}`).join('<br>')}</div>`:''}
-    <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>やり直し ${run.retries}回</div>
+    <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>おまけ目標 ${s.obj||0}回（×40${s.objBoss?'・鬼校長戦+300':''}）<br>やり直し ${run.retries}回</div>
     ${!win&&snap?`<button id="retry">この戦闘をやり直す</button>`:''}
     <button class="${!win&&snap?'sub':''}" id="again">最初から</button><button class="sub" id="tt">タイトルへ</button></div></div>`;
   if(win){sfx('win');confetti()}

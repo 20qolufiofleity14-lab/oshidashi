@@ -435,6 +435,11 @@ button.sub{text-shadow:0 1px 0 #0006}
 .objrew{display:flex;align-items:center;gap:10px;border-radius:14px;padding:10px 12px;font-weight:800;background:linear-gradient(90deg,#2f8a5a99,#ffd23f44),var(--panel);border:1.5px solid #9fffc8}
 .objrew.ng{background:#0006;border-color:#666;color:#aaa;font-weight:700}
 #pvl{position:absolute;inset:0;pointer-events:none;z-index:4}
+.tile.ck::after{content:"";position:absolute;inset:10%;background:linear-gradient(35deg,transparent 45%,#3a2410 46%,#3a2410 50%,transparent 51%),linear-gradient(-55deg,transparent 30%,#3a2410 31%,#3a2410 34%,transparent 35%),linear-gradient(80deg,transparent 60%,#3a2410 61%,#3a2410 64%,transparent 65%);opacity:.85}
+.tile.cv{background:repeating-linear-gradient(90deg,#46505c 0 6px,#363e48 6px 12px);box-shadow:inset 0 0 0 2px #8a96a5}
+.tile .ca{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd23f;font-size:calc(var(--T) * .4);font-weight:900;text-shadow:0 0 4px #000;pointer-events:none}
+.th-storage{background:linear-gradient(rgba(30,35,45,.72),rgba(18,22,30,.94)),url(img/bg_class.webp) center/cover}
+.th-old{background:linear-gradient(rgba(45,38,30,.75),rgba(25,20,15,.94)),url(img/bg_night.webp) center/cover}
 #pvl .pd{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffe14a;box-shadow:0 0 0 2px #0008,0 0 8px #ffe14a}
 #pvl .pd.c{background:#ff9a3d;box-shadow:0 0 0 2px #0008,0 0 8px #ff9a3d}
 #pvl .pm{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:900;color:#fff;padding:1px 5px;border-radius:8px;background:#000d;border:1.5px solid #ffe14a;white-space:nowrap;line-height:1.3}
@@ -475,8 +480,9 @@ const P={
 };
 const N=P['盤のマス数'];
 const DX=[0,1,0,-1],DY=[-1,0,1,0];
-const FLOOR=0,ROCK=1,PIT=2,SLIDE=3,SHELF=4,HAZ=5;
-const walk=v=>v===FLOOR||v===SLIDE||v===HAZ;   // 歩ける床
+const FLOOR=0,ROCK=1,PIT=2,SLIDE=3,SHELF=4,HAZ=5,CRACK=6,CONV=8;/* CONV〜CONV+3：ベルトコンベア（+向き） */
+const isConv=v=>v>=CONV&&v<=CONV+3,convDir=v=>v-CONV;
+const walk=v=>v===FLOOR||v===SLIDE||v===HAZ||v===CRACK||isConv(v);   // 歩ける床
 const solid=v=>v===ROCK||v===SHELF;            // ぶつかる物
 const DEBUG=/debug/.test(location.search);
 let SPEED=1;
@@ -985,10 +991,12 @@ const THEMES={
   gym:{n:'体育館',tip:'ワックスがけの床（光るマス）は滑るわ。押すと1マス余計に進むの。',rocks:[1,2],pits:[1,2],slide:[4,6]},
   lib:{n:'図書室',tip:'本棚にぶつけると本が崩れて大ダメージ。そのあと本棚は消えるわ。',rocks:[0,1],pits:[2,3],shelf:[3,4]},
   lab:{n:'理科室',tip:'緑の薬品マスに入ると3ダメージ。敵を押し込むのよ。わたしたちは踏まないこと。',rocks:[1,2],pits:[2,3],haz:[3,4]},
+  storage:{n:'体育倉庫',tip:'ベルトコンベア（矢印のマス）に乗ったものは、敵の番の終わりに矢印の向きへ1マス運ばれるわ。穴の前に流れてくる敵を待ち伏せしましょう。わたしたちも運ばれるから注意。',rocks:[1,2],pits:[2,3],conv:[1,2]},
+  old:{n:'旧校舎',tip:'ひび割れた床は、誰かが降りたとたんに崩れて穴になるの。敵を乗せて押し出せば、後ろに穴が残る。…わたしたちが歩いた床も崩れるわよ。',rocks:[1,2],pits:[1,2],shelf:[1,2],crack:[3,5]},
   roof:{n:'屋上',tip:'屋上は柵がないの。盤の外に押し出せば落ちるわ。…自分も気をつけて。',rocks:[1,1],pits:[0,1],edge:1},
   boss:{n:'夜の校長室',tip:'鬼校長よ。重いから穴に落としても這い上がってくる。焦らずに。',rocks:[2,2],pits:[3,3]},
 };
-const THEME_SEQ={10:['class','class','gym','gym','lib','lib','lab','lab','roof','boss'],6:['class','gym','lib','lab','roof','boss']};
+const THEME_SEQ={10:['class','class','gym','storage','lib','old','lab','lab','roof','boss'],6:['class','gym','lib','lab','roof','boss']};
 const themeOf=f=>{const F=run&&run.map?run.map.length:10;const seq=THEME_SEQ[F]||THEME_SEQ[10];return THEMES[seq[Math.min(f,seq.length-1)]]};
 const themeKey=f=>{const F=run&&run.map?run.map.length:10;const seq=THEME_SEQ[F]||THEME_SEQ[10];return seq[Math.min(f,seq.length-1)]};
 
@@ -1003,7 +1011,10 @@ function genTerrain(plPos,avoid,th){
     const g=Array.from({length:N},()=>Array(N).fill(FLOOR));
     const cells=[];for(let y=0;y<N-1;y++)for(let x=0;x<N;x++)if(!(x===plPos.x&&y===plPos.y)&&!avoid.some(a=>a.x===x&&a.y===y))cells.push({x,y});
     shuffle(cells);let k=0;const put=(n,v)=>{for(let i=0;i<n&&k<cells.length;i++){const c=cells[k++];g[c.y][c.x]=v}};
-    put(rr(th.rocks),ROCK);put(rr(th.pits),PIT);put(rr(th.shelf),SHELF);put(rr(th.haz),HAZ);
+    put(rr(th.rocks),ROCK);put(rr(th.pits),PIT);put(rr(th.shelf),SHELF);put(rr(th.haz),HAZ);put(rr(th.crack),CRACK);
+    if(th.conv){const nL=rr(th.conv);const bad=(x,y)=>(x===plPos.x&&y===plPos.y)||avoid.some(a=>a.x===x&&a.y===y);
+      for(let l=0,t=0;l<nL&&t<60;t++){const d=rnd(4),len=3+rnd(2),x0=rnd(N),y0=rnd(N);const cs=[];for(let i=0;i<len;i++)cs.push([x0+DX[d]*i,y0+DY[d]*i]);
+        if(cs.every(([x,y])=>inB(x,y)&&g[y][x]===FLOOR&&!bad(x,y))){cs.forEach(([x,y])=>g[y][x]=CONV+d);l++}}}
     if(th.slide){// 滑る床は、自分の周り以外のどこにでも
       const fl=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(g[y][x]===FLOOR&&man({x,y},plPos)>1)fl.push({x,y});shuffle(fl);
       fl.slice(0,rr(th.slide)).forEach(c=>g[c.y][c.x]=SLIDE)}
@@ -1135,10 +1146,10 @@ async function aiMove(e){
   const d=e.def;if(d.ai==='bomb'&&e.intent&&e.intent.t==='bomb')return;
   if(d.ai==='boss'&&BOSSSEQ[e.cyc%4]==='summon')return;
   const R=bfs(e,d.mv);let best=null,bs=1e9;
-  for(const v of R.values()){const s=score(e,v.x,v.y)+rand()*.3+v.d*.01+(B.g[v.y][v.x]===HAZ?3:0);if(s<bs){bs=s;best=v}}
+  for(const v of R.values()){const cv=B.g[v.y][v.x];const s=score(e,v.x,v.y)+rand()*.3+v.d*.01+(cv===HAZ?3:0)+(isConv(cv)&&(()=>{const d=convDir(cv),nx=v.x+DX[d],ny=v.y+DY[d];return inB(nx,ny)&&B.g[ny][nx]===PIT})()?4:0);if(s<bs){bs=s;best=v}}
   if(!best||(best.x===e.x&&best.y===e.y))return;
   const path=[];let k=best.x+','+best.y;while(k){const v=R.get(k);path.unshift(v);k=v.prev}
-  for(const v of path.slice(1)){e.x=v.x;e.y=v.y;e.face=faceTo(e,B.pl);place(e);await sleep(70);await enterTile(e);if(!e.alive)return}
+  for(const v of path.slice(1)){const ox=e.x,oy=e.y;e.x=v.x;e.y=v.y;e.face=faceTo(e,B.pl);place(e);await sleep(70);leftTile(ox,oy);await enterTile(e);if(!e.alive)return}
 }
 function plan(e,first){
   const d=e.def,p=B.pl;e.face=faceTo(e,p);
@@ -1218,6 +1229,7 @@ async function endTurn(){
     if(checkWin())return;
   }
   if(B.dead)return gameOver();
+  await runConveyors();if(B.dead)return gameOver();if(checkWin())return;
   // 2) 移動して次の予告
   for(const e of enemies()){if(e.weak)e.weak--;if(e.vuln)e.vuln--;if(!e.stunSkip)await aiMove(e);plan(e);render()}
   await sleep(120);
@@ -1234,7 +1246,7 @@ async function enemyAct(e){
   if(it.t==='charge'){
     sfx('big');const d=e.face;
     for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o!==e){await hit(o,it.dmg,e,{big:1});if(o.alive)await push(o,d,1);break}
-      e.px=e.x;e.py=e.y;e.x=x;e.y=y;place(e);await sleep(55)}
+      e.px=e.x;e.py=e.y;e.x=x;e.y=y;place(e);await sleep(55);leftTile(e.px,e.py)}
     await sleep(gap*.6);B.acting=null;return}
   await lunge(e,e.face);
   slashTiles(ts,it.t==='abs'?'abs':'');
@@ -1297,6 +1309,18 @@ async function chainBonus(){
   if(has('headphones')&&(B.hpE||0)<2){B.hpE=(B.hpE||0)+1;B.energy++;float(B.pl,'🎧⚡+1','big')}
   say(PT()&&PT()!=='mio'?PT():'akane',k>=(dom?2:3)?'連鎖でエネルギー+1、ブロック+'+k*2+'！':'連鎖ボーナスでブロック+'+k*2+'！',1500,'laugh');
 }
+function leftTile(x,y){// 旧校舎：ひび割れた床は、降りると崩れる
+  if(!B||!inB(x,y)||B.g[y][x]!==CRACK||unitAt(x,y))return;B.g[y][x]=PIT;buildTiles();fxEl('don',(x+.5)*T,(y+.5)*T,'ガラッ');sfx('coll');render()}
+async function runConveyors(){// 体育倉庫：敵の番の終わりに、乗っているものを1マス運ぶ（前にいるものから）
+  const us=B.units.filter(u=>u.alive&&isConv(B.g[u.y][u.x]));if(!us.length)return;
+  const fr=u=>{const d=convDir(B.g[u.y][u.x]);return u.x*DX[d]+u.y*DY[d]};us.sort((a,b)=>fr(b)-fr(a));
+  sfx('slide');
+  for(const u of us){if(!u.alive||!isConv(B.g[u.y][u.x]))continue;const d=convDir(B.g[u.y][u.x]);const nx=u.x+DX[d],ny=u.y+DY[d];
+    if(!inB(nx,ny)||solid(B.g[ny][nx])||unitAt(nx,ny))continue;
+    u.px=u.x;u.py=u.y;u.x=nx;u.y=ny;place(u);await sleep(P['押し出し1マスのms']);
+    if(B.g[ny][nx]===PIT){await fall(u)}else{leftTile(u.px,u.py);await enterTile(u)}
+    if(B.dead)return}
+  render();await sleep(80)}
 async function enterTile(u){// 理科室の薬品
   if(u.alive&&B.g[u.y][u.x]===HAZ){fxEl('don',(u.x+.5)*T,(u.y+.3)*T,'ジュッ!');await hit(u,3,null)}
 }
@@ -1319,7 +1343,8 @@ async function push(u,d,n,pull,depth=0){
           await push(o,d,1,false,depth+1)}}
       return}
     u.px=u.x;u.py=u.y;u.x=nx;u.y=ny;place(u);sfx('slide');await sleep(P['押し出し1マスのms']);
-    if(B.g[ny][nx]===PIT){await fall(u);return}
+    if(B.g[ny][nx]===PIT){await fall(u);if(!(u.alive&&u.x===u.px&&u.y===u.py))leftTile(u.px,u.py);return}
+    leftTile(u.px,u.py);
     await enterTile(u);if(!u.alive)return;
     if(B.g[ny][nx]===SLIDE&&extra<4&&i===n-1&&!pull){extra++;n++;fxEl('don',(u.x+.5)*T,(u.y+.8)*T,'ツルッ');}
   }
@@ -1345,7 +1370,7 @@ async function throwBack(u,dir){
   if(!inB(tx,ty)||solid(B.g[ty][tx])||unitAt(tx,ty)){await collide(u,unitAt(tx,ty)||null,u.x,u.y);return}
   u.px=u.x;u.py=u.y;u.x=tx;u.y=ty;place(u);u.el.querySelector('.tok').style.transform='translateY(-18px) scale(1.15)';sfx('slide');await sleep(150);
   u.el.querySelector('.tok').style.transform='';shake('s');
-  if(B.g[ty][tx]===PIT)await fall(u);
+  leftTile(u.px,u.py);if(B.g[ty][tx]===PIT)await fall(u);
 }
 const atkBonus=()=>(isP('rin')?2:isS('rin')?1:0)+(B.str||0)+(CB('疾風剣')&&B.movedT?2:0)+(has('heart')&&B.pl.hp*2<=run.maxHp?4:0);
 async function atk(x,d,big){const p=B.pl;await lunge(p,x.dir);if(d>0)await hit(x.u,d+atkBonus(),p,{big})}
@@ -1450,7 +1475,7 @@ async function movePl(x,y){
   const R=reachMap();const v=R.get(x+','+y);if(!v)return;
   B.busy=true;B.undo={x:B.pl.x,y:B.pl.y,move:B.move};
   const path=[];let k=x+','+y;while(k&&k!==B.pl.x+','+B.pl.y){const s=R.get(k);path.unshift(s);k=s.prev}
-  for(const s of path){B.pl.x=s.x;B.pl.y=s.y;place(B.pl);sfx('move');await sleep(65);await enterTile(B.pl);if(B.dead)return gameOver()}
+  for(const s of path){const ox=B.pl.x,oy=B.pl.y;B.pl.x=s.x;B.pl.y=s.y;place(B.pl);sfx('move');await sleep(65);leftTile(ox,oy);await enterTile(B.pl);if(B.dead)return gameOver()}
   B.move-=v.d;B.busy=false;
   B.movedT=1;
   if(isPS('hina')&&adjEnemies().length&&!B.hinaBlk){B.hinaBlk=1;gainBlock(2)}
@@ -1496,7 +1521,7 @@ function buildBattleDom(){
 }
 function buildTiles(){
   const h=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++){const v=B.g[y][x];
-    h.push(`<div class="tile ${v===ROCK?'r':v===PIT?'p':v===SHELF?'sh':'f'+((x+y)%2?' alt':'')+(v===SLIDE?' sl':v===HAZ?' hz':'')}" data-x="${x}" data-y="${y}" style="left:${x*T}px;top:${y*T}px"><div class="dz"></div><span class="dn"></span></div>`)}
+    h.push(`<div class="tile ${v===ROCK?'r':v===PIT?'p':v===SHELF?'sh':isConv(v)?'cv':'f'+((x+y)%2?' alt':'')+(v===SLIDE?' sl':v===HAZ?' hz':v===CRACK?' ck':'')}" data-x="${x}" data-y="${y}" style="left:${x*T}px;top:${y*T}px">${isConv(v)?`<span class="ca" style="transform:rotate(${convDir(v)*90}deg)">▲</span>`:''}<div class="dz"></div><span class="dn"></span></div>`)}
   $('#tiles').innerHTML=h.join('');
 }
 function mkUnitEl(u){
@@ -1693,7 +1718,7 @@ function showHelp(){modal(`<h3>遊び方</h3><div class="howto" style="max-width
   <p>📜 一度優勝すると、挑戦のはじめに<b>今日の校則</b>を選べる（いいことと困ることがセット・スコアが上がる）。今日の放課後は日替わりの校則が自動でつく。</p>
   <p>⚠ <b>クセのあるお守り</b>は、強い代わりに困ることもある。強敵を倒すと、普通のお守りとクセのあるお守りから1つ選べる。</p>
   <p>🔗 押した敵が別の敵にぶつかると、その敵も1マス押される（ドミノ押し）。連鎖するとブロックやエネルギーがもらえる。</p>
-  <p>🏫 階ごとに舞台が変わる：体育館は滑る床、図書室は崩れる本棚、理科室は薬品、屋上は盤の外へ落とせる。</p>
+  <p>🏫 階ごとに舞台が変わる：体育館は滑る床、体育倉庫はベルトコンベア（敵の番の終わりに矢印の向きへ1マス運ばれる）、図書室は崩れる本棚、旧校舎はひび割れた床（降りると穴になる）、理科室は薬品、屋上は盤の外へ落とせる。</p>
   <p>🟪 紫＝場所が固定の雷。🟧 オレンジ＝自爆の範囲。🟩 緑＝手下が出てくる所。</p>
   <p>敵をタップすると、性格と次の行動が見られる。</p></div>
   ${B&&B.dom?'<button class="sub" onclick="closeModal();giveUp()">あきらめる</button>':''}<button onclick="closeModal()">閉じる</button>`)}

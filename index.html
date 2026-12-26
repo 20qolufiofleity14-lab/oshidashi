@@ -694,6 +694,7 @@ const ACH=[
   {id:'daily3',ic:'📅',n:'放課後の常連',d:'今日の放課後を3日クリア'},
   {id:'allmem',ic:'🌸',n:'部員そろい踏み',d:'全員と1回ずつ優勝する'},
   {id:'kills100',ic:'⚔️',n:'百人斬り',d:'累計100体を倒す'},
+  {id:'rule5',ic:'📜',n:'校則マスター',d:'5種類の「今日の校則」で優勝する'},
   {id:'obj20',ic:'🎯',n:'欲張り部員',d:'おまけ目標を通算20回達成する'},
 ];
 const LOCK={};ACH.forEach(a=>{if(a.un)LOCK[a.un]=a.id});
@@ -786,6 +787,32 @@ const CB=n=>{if(!run||!run.sub)return false;const c=comboOf(run.partner,run.sub)
 /* 絆の段階：30で「その人の技」が最初から強化済み、60で実績「親友」 */
 const BOND_UP=30,BOND_BEST=60;
 
+/* ---------------- 今日の校則（12/26）：挑戦ごとに1つ。いいことと困ることがセットで、スコアが上がる（桜井：リスクとリターン） ---------------- */
+const RULES={
+  heavy:{ic:'🪨',n:'重量級の日',tx:'敵がみんな重い（1マスしか押せない・投げられない）。代わりに衝突ダメージ+3',sc:.10},
+  holes:{ic:'🕳️',n:'穴あき床の日',tx:'どの階も穴が2つ多い。落とすのも、落ちるのも楽になる',sc:.05},
+  glass:{ic:'💔',n:'背水の日',tx:'最大HPが30%減る。代わりに敵のHPも20%減る',sc:.15},
+  rush:{ic:'🍙',n:'早弁の日',tx:'毎ターンのエネルギー+1。でも毎ターンの移動力−1',sc:.05},
+  wax:{ic:'✨',n:'ワックスの日',tx:'どの階にも滑る床（押すと1マス余計に進む）が3〜5マス',sc:.05},
+  giant:{ic:'🌈',n:'色違い祭り',tx:'強化個体（色違いの強い敵）がとても出やすい。倒した時のゴールドが2倍',sc:.15},
+  domino:{ic:'🎳',n:'ドミノの日',tx:'連鎖ボーナスが2倍（2連鎖からエネルギー+1）。でも敵の攻撃+1',sc:.10},
+  thin:{ic:'🧹',n:'断捨離の日',tx:'最初のデッキから「突き」1枚と「構え」2枚を抜く。勝ったあとの技の候補が2枚になる',sc:.10},
+};
+const rule=k=>!!run&&run.rule===k;
+function setRule(k){run.rule=k&&RULES[k]?k:null;if(!run.rule)return;
+  if(k==='glass'){run.maxHp=Math.round(run.maxHp*.7);run.hp=Math.min(run.hp,run.maxHp)}
+  if(k==='thin'){[['tsuki',1],['kamae',2]].forEach(([id,n])=>{for(let i=0;i<n;i++){const j=run.deck.findIndex(c=>c.id===id&&!c.up);if(j>=0)run.deck.splice(j,1)}})}}
+function ruleTheme(th){th=Object.assign({},th);if(rule('holes'))th.pits=[(th.pits?th.pits[0]:0)+2,(th.pits?th.pits[1]:0)+2];if(rule('wax'))th.slide=[3,5];return th}
+const rulesOpen=()=>(META.wins||0)>=1;
+function ruleBox(k){const r=RULES[k];return `<button class="sub opt rul" data-k="${k}"><b>${r.ic} ${r.n}</b>　<small style="color:#ffe27a">スコア+${Math.round(r.sc*100)}%</small><br><small>${r.tx}</small></button>`}
+function showRules(){B=null;
+  const ks=shuffle(Object.keys(RULES)).slice(0,3);
+  app.innerHTML=`<div class="scr"><div class="panel"><h2>📜 今日の校則</h2><p style="text-align:center;font-size:13px">1つ選ぶと、この挑戦のあいだずっと効く。<br>困ることもあるけど、スコアが上がる。</p>
+    ${ks.map(ruleBox).join('')}<button class="sub opt" data-k="">校則なしで始める</button></div></div><div id="modal"></div>`;
+  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ac();sfx('card');setRule(b.dataset.k);saveRun();showMap()});
+}
+function ruleHelp(){const r=RULES[run.rule];modal(`<h3>📜 今日の校則</h3><p style="text-align:center;font-weight:800">${r.ic} ${r.n}</p><p>${r.tx}</p><p style="text-align:center;color:#ffe27a;font-weight:800">スコア+${Math.round(r.sc*100)}%</p><button onclick="closeModal()">閉じる</button>`)}
+
 /* ---------------- お守り ---------------- */
 const RELICS={
   mawashi:{n:'白い鉢巻',ic:'🎗️',im:'hachimaki_w',tx:'衝突ダメージ+1（アカネの愛用品。最初から持っている）'},
@@ -847,6 +874,7 @@ const VAR_NAME={goblin:'紅の定規鬼',archer:'金のパチンコ鬼',bomber:'
 Object.keys(VAR_NAME).forEach(k=>{const d=EN[k];if(!d)return;EN[k+'_x']={...d,n:VAR_NAME[k],hp:Math.round(d.hp*(k==='boss'?1.5:1.6)),dmg:d.dmg+3,img:k,vx:1,tr:'【強化個体】'+d.tr}});
 function varChance(kind){if(kind==='tut')return 0;const f=curFloor(),a=run.asc||0;
   if(run.mode==='event')return run.tier==='hard'?.3:.15;
+  if(rule('giant'))return Math.min(.6,.3+.025*a+(f>=5?.1:0));
   if(f<3)return 0;return Math.min(.35,.06+.025*a+(f>=7?.05:0))}
 const bossVar=()=>run.mode==='event'?run.tier==='hard':(run.asc||0)>=8;
 
@@ -869,6 +897,7 @@ function newRun(partner='mio',mode='full',tier,sub){
   if(A(5))run.gold=0;
   if(A(6)){run.maxHp-=6;run.hp-=6}
   if(A(9))run.deck.push({id:'mayoi',up:false});
+  if(mode==='daily')setRule(pick(Object.keys(RULES)));
   META.runs++;saveMeta();if(META.runs>=10)ach('runs10');
 }
 function saveRun(){if(run)ls.set('oshidashi.run',run)}
@@ -996,7 +1025,7 @@ function _makeSpec(kind){
   const spots=[];for(let y=0;y<3;y++)for(let x=0;x<N;x++)spots.push({x,y});shuffle(spots);
   let ep=ks.map((k,i)=>spots[i]);
   if(kind==='boss'){const b={x:2+rnd(2),y:1};ep=[b].concat(spots.filter(s=>man(s,b)>1).slice(0,ks.length-1))}
-  const g=genTerrain(pl,ep.concat(kind==='boss'?[{x:ep[0].x,y:2}]:[]),themeOf(curFloor()));
+  const g=genTerrain(pl,ep.concat(kind==='boss'?[{x:ep[0].x,y:2}]:[]),ruleTheme(themeOf(curFloor())));
   const vc=varChance(kind);
   return{kind,g,pl,ens:ks.map((k,i)=>({k:(k==='boss'?bossVar():rand()<vc)&&EN[k+'_x']?k+'_x':k,x:ep[i].x,y:ep[i].y,face:2}))};
 }
@@ -1024,7 +1053,7 @@ function startBattle(kind,spec){
 function spawn(k,x,y,summoned,face=2){
   const d=EN[k],f=curFloor();
   const am=1+(A(1)&&d.elite?.2:0)+(A(2)&&!d.elite&&!d.boss?.1:0)+(A(7)&&d.boss?.2:0);
-  const hp=Math.round(d.hp*(1+P['敵HPの階ごとの増加率']*f)*(summoned?.7:1)*am);
+  const hp=Math.max(1,Math.round(d.hp*(1+P['敵HPの階ごとの増加率']*f)*(summoned?.7:1)*am*(rule('glass')?.8:1)));
   const u={uid:++uidc,k,def:d,x,y,hp,maxHp:hp,alive:true,face,intent:null,cyc:0};
   B.units.push(u);
   if(B.dom)mkUnitEl(u);
@@ -1034,7 +1063,7 @@ const enemies=()=>B.units.filter(u=>u.alive&&!u.pl);
 function addToDraw(id){const c={id,up:false,temp:1};const i=Math.floor(rand()*(B.drawP.length+1));B.drawP.splice(i,0,c);float(B.pl,'「'+CARDS[id].n+'」が山札へ','big')}
 function addWeak(e,n){if(!e||!e.alive)return;if(!e.weak&&e.intent&&e.intent.dmg)e.intent.dmg=Math.ceil(e.intent.dmg*.7);e.weak=(e.weak||0)+n;float(e,'弱体','big')}
 const unitAt=(x,y)=>B.units.find(u=>u.alive&&u.x===x&&u.y===y);
-const edmg=d=>d.dmg+Math.floor(curFloor()/P['敵攻撃力が上がる階の間隔'])+(A(3)?1:0)+(A(10)?1:0)+(A(7)&&d.boss?2:0);
+const edmg=d=>d.dmg+Math.floor(curFloor()/P['敵攻撃力が上がる階の間隔'])+(A(3)?1:0)+(A(10)?1:0)+(A(7)&&d.boss?2:0)+(rule('domino')?1:0);
 function adjEnemies(){const p=B.pl,r=[];for(let d=0;d<4;d++){const u=unitAt(p.x+DX[d],p.y+DY[d]);if(u&&!u.pl)r.push([u,d])}return r}
 
 /* ---------- 攻撃予告マス ---------- */
@@ -1124,6 +1153,7 @@ function startTurn(first){
   B.block=(has('tate')?3:0)+(isP('mio')?4:isS('mio')?2:0)+(CB('風紀と剣')?3:0);B.kairiki=0;B.undo=null;B.hinaBlk=0;B.chain=0;B.played=0;B.thorns=CB('生徒会広報')?3:0;B.movedT=0;B.bakuE=0;B.tacUsed=0;B.swapSel=false;
   B.energy=P['毎ターンのエネルギー']+(first&&has('hachimaki')?1:0)+(first&&isP('sora')?1:0);B.yd=0;
   B.move=P['毎ターンの移動力']+(has('waraji')?1:0)+(isP('hina')?1:0);
+  if(rule('rush')){B.energy++;B.move=Math.max(0,B.move-1)}
   draw(P['手札の枚数']+(has('tenugui')?1:0)+(isP('yuki')?1:0)+(CB('観察眼')&&!first&&enemies().some(e=>e.weak||e.vuln||e.stun)?1:0)+(first&&CB('一刀先読み')?2:0),true);
   B.busy=false;
   if(!first){banner('あなたの番');sfx('turn')}
@@ -1226,10 +1256,10 @@ async function kill(u){
   if(u.pl){u.hp=0;B.dead=true;flash();shake('l');sfx('lose');render();await sleep(500);return}
   u.alive=false;run.stats.kills++;if(isPS('yoru')&&(B.yd||0)<(isP('yoru')?2:1)&&enemies().length>1){B.yd=(B.yd||0)+1;draw(1)}
   if(CB('特ダネ写真')&&(u.weak||u.vuln||u.stun)){run.gold+=6;float(u,'+6G','big')}
-  if(u.def&&u.def.vx){run.gold+=12+(isPS('sora')?12:0);run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
+  if(u.def&&u.def.vx){run.gold+=(12+(isPS('sora')?12:0))*(rule('giant')?2:1);run.stats.vx=(run.stats.vx||0)+1;META.vxKills=(META.vxKills||0)+1;if(META.vxKills>=10)ach('vx10');if(u.def.boss)ach('shinboss');banner('強化個体を撃破！ +12G')}
   sfx('kill');removeEl(u,'die');flash();await sleep(160);render();
 }
-function collDmg(){return P['衝突ダメージ']+(has('mawashi')?1:0)+(has('chikaraishi')?2:0)+B.kairiki}
+function collDmg(){return P['衝突ダメージ']+(has('mawashi')?1:0)+(has('chikaraishi')?2:0)+B.kairiki+(rule('heavy')?3:0)}
 async function collide(u,o,nx,ny){
   let cd=collDmg();
   const shelf=!o&&inB(nx,ny)&&B.g[ny][nx]===SHELF;
@@ -1244,15 +1274,15 @@ async function collide(u,o,nx,ny){
 async function chainBonus(){
   const n=B.chain||0;B.chain=0;if(n<1||!B||B.dead)return;
   const k=n+1;B.oChain=Math.max(B.oChain||0,k);META.bestChain=Math.max(META.bestChain||0,k);saveMeta();if(k>=3)ach('chain3');
-  cutin(k+'連鎖っ！','img/cut_akane.webp');gainBlock(k*2);B.energy+=k>=3?1:0;
-  say(PT()&&PT()!=='mio'?PT():'akane',k>=3?'連鎖でエネルギー+1、ブロック+'+k*2+'！':'連鎖ボーナスでブロック+'+k*2+'！',1500,'laugh');
+  const dom=rule('domino');cutin(k+'連鎖っ！','img/cut_akane.webp');gainBlock(k*2*(dom?2:1));B.energy+=k>=(dom?2:3)?1:0;
+  say(PT()&&PT()!=='mio'?PT():'akane',k>=(dom?2:3)?'連鎖でエネルギー+1、ブロック+'+k*2+'！':'連鎖ボーナスでブロック+'+k*2+'！',1500,'laugh');
 }
 async function enterTile(u){// 理科室の薬品
   if(u.alive&&B.g[u.y][u.x]===HAZ){fxEl('don',(u.x+.5)*T,(u.y+.3)*T,'ジュッ!');await hit(u,3,null)}
 }
 async function push(u,d,n,pull,depth=0){
   if(!u||!u.alive||n<=0)return;
-  if(u.def&&u.def.heavy)n=Math.min(n,1);
+  if(isHeavy(u))n=Math.min(n,1);
   let extra=0;
   for(let i=0;i<n;i++){
     const nx=u.x+DX[d],ny=u.y+DY[d];
@@ -1289,7 +1319,7 @@ async function fall(u,edge){
 function heal(n){run.hp=Math.min(run.maxHp,(B?B.pl.hp:run.hp)+n);if(B&&B.pl){B.pl.hp=run.hp;float(B.pl,'+'+n,'heal')}}
 async function throwBack(u,dir){
   if(!u.alive)return;
-  if(u.def.heavy){praise('重い!');return}
+  if(isHeavy(u)){praise('重い!');return}
   const p=B.pl,back=(dir+2)%4,tx=p.x+DX[back],ty=p.y+DY[back];
   if(!inB(tx,ty)||solid(B.g[ty][tx])||unitAt(tx,ty)){await collide(u,unitAt(tx,ty)||null,u.x,u.y);return}
   u.px=u.x;u.py=u.y;u.x=tx;u.y=ty;place(u);u.el.querySelector('.tok').style.transform='translateY(-18px) scale(1.15)';sfx('slide');await sleep(150);
@@ -1306,7 +1336,7 @@ async function drop(x,y){const el=document.createElement('div');el.className='do
 const pv=p=>p>0?p+(has('ootsuchi')?1:0):0;
 
 /* ---------- 押し先の予告（12/26）：押したらどうなるかを先に見せる（同じ情報で考えさせる 桜井 #228） ---------- */
-const isHeavy=u=>!!(u&&u.def&&u.def.heavy);
+const isHeavy=u=>!!(u&&!u.pl&&((u.def&&u.def.heavy)||rule('heavy')));
 function simPush(u,d,n,S,chain){
   if(!u||n<=0||S.dead.has(u))return;
   if(isHeavy(u))n=Math.min(n,1);
@@ -1600,7 +1630,7 @@ ${cardInner(c)}</div>`}).join('');
 
 /* ---------- HUD ---------- */
 function hudHtml(battle){
-  return`<div class="hud"><span class="pill">${run.pos?run.pos.f+1:1}階</span>
+  return`<div class="hud"><span class="pill">${run.pos?run.pos.f+1:1}階</span>${run.rule&&RULES[run.rule]?`<span class="pill" id="rulep" style="cursor:pointer" title="今日の校則">📜${RULES[run.rule].ic}</span>`:''}
     <div class="hpbar" id="hpb"><i></i><em></em><b></b></div>
     <span class="pill">💰<span id="gold">${run.gold}</span></span>
     <div class="relics" id="rel">${run.relics.map(r=>`<span data-r="${r}">${rimg(r,24)}</span>`).join('')}</div>
@@ -1610,6 +1640,7 @@ function hudBind(){
   hudUpdate();
   $('#rel').onclick=ev=>{const s=ev.target.closest('[data-r]');if(s){const r=RELICS[s.dataset.r];modal(`<h3>${rimg(s.dataset.r,36)} ${r.n}</h3><p>${r.tx}</p><button onclick="closeModal()">閉じる</button>`)}};
   $('#helpb').onclick=()=>showHelp();
+  if($('#rulep'))$('#rulep').onclick=()=>ruleHelp();
 }
 function hudUpdate(){
   const b=$('#hpb');if(!b)return;
@@ -1638,6 +1669,7 @@ function showHelp(){modal(`<h3>遊び方</h3><div class="howto" style="max-width
   <p>👣 毎ターン2マス歩ける（無料）。⚡ カードはエネルギーを使う。🛡 ブロックは次のターンのはじめに消える。</p>
   <p>🎯 戦闘ごとに<b>おまけ目標</b>が1つ出る（盤の上）。達成して勝つとゴールドや強化などがもらえる。失敗しても普通に勝てばOK。</p>
   <p>🟡 カードを選ぶと、押した敵が<b>どこまで動くか（●）</b>、<b>落ちるか（⬇）</b>、<b>ぶつかるか（💥）</b>が盤に出る。</p>
+  <p>📜 一度優勝すると、挑戦のはじめに<b>今日の校則</b>を選べる（いいことと困ることがセット・スコアが上がる）。今日の放課後は日替わりの校則が自動でつく。</p>
   <p>🔗 押した敵が別の敵にぶつかると、その敵も1マス押される（ドミノ押し）。連鎖するとブロックやエネルギーがもらえる。</p>
   <p>🏫 階ごとに舞台が変わる：体育館は滑る床、図書室は崩れる本棚、理科室は薬品、屋上は盤の外へ落とせる。</p>
   <p>🟪 紫＝場所が固定の雷。🟧 オレンジ＝自爆の範囲。🟩 緑＝手下が出てくる所。</p>
@@ -1667,7 +1699,7 @@ function winBattle(){
   if(kind==='boss'){const ob=run.lastObj;run.lastObj=null;if(ob&&ob.ok){run.stats.obj=(run.stats.obj||0)+1;run.stats.objBoss=1;META.objN=(META.objN||0)+1;saveMeta();if(META.objN>=20)ach('obj20')}return showEnd(true)}
   const g=gainGold(kind==='elite'?28+rnd(10):12+rnd(9));
   const relic=kind==='elite'?rollRelic():null;if(relic)run.relics.push(relic);
-  const cards=rollCards(3,kind==='elite');
+  const cards=rollCards(rule('thin')?2:3,kind==='elite');
   const ob=run.lastObj;run.lastObj=null;let obH='',extraCard=false;
   if(ob){const d=OBJ[ob.o.k],rw=OREW[ob.o.rw];
     if(ob.ok){run.stats.obj=(run.stats.obj||0)+1;META.objN=(META.objN||0)+1;saveMeta();if(META.objN>=20)ach('obj20');let note='';
@@ -1684,7 +1716,7 @@ function winBattle(){
     <div class="choices">${cards.map((c,i)=>cardHtml(c,`data-i="${i}"`)).join('')}</div>
     <button class="sub" id="skip">覚えない</button></div></div><div id="modal"></div>`;
   hudBind();
-  const next=()=>{if(!extraCard)return showMap();extraCard=false;const c2=rollCards(3,kind==='elite');
+  const next=()=>{if(!extraCard)return showMap();extraCard=false;const c2=rollCards(rule('thin')?2:3,kind==='elite');
     $('.panel p:last-of-type').textContent='🎯 おまけ：もう1枚覚える';$('.choices').innerHTML=c2.map((c,i)=>cardHtml(c,`data-i="${i}"`)).join('');bind(c2)};
   const bind=cs=>document.querySelectorAll('.choices .card').forEach(el=>el.onclick=()=>{run.deck.push(cs[+el.dataset.i]);sfx('coin');next()});
   bind(cards);
@@ -1769,7 +1801,7 @@ function showEvent(){B=null;
    終わり・タイトル
    ===================================================================== */
 function scoreOf(win){const s=run.stats;return Math.round((run.floorsDone*100+s.falls*15+s.ff*25+s.kills*5+(s.obj||0)*40+(s.objBoss?300:0)+(win?1000:0)-run.retries*80)*(1+.1*(run.asc||0))*(1+ruleScore()))}
-const ruleScore=()=>0;
+const ruleScore=()=>run&&run.rule&&RULES[run.rule]?RULES[run.rule].sc:0;
 function rankOf(sc){return sc>=1700?'S':sc>=1200?'A':sc>=700?'B':'C'}
 /* スコアは部の称号で見せる（桜井 #003 スコアの見せ方） */
 const CLUB=[[0,'帰宅部'],[400,'同好会'],[800,'地区大会出場'],[1200,'県大会出場'],[1700,'全国大会出場'],[2400,'伝説の部長']];
@@ -1801,6 +1833,7 @@ function showEnd(win,snap,spec){
       const pk2=PT()||'mio',pc=EV_PCARD[pk2],ph=(SEASON_PH[+run.ev.split('-')[1]]||[]).find(x=>(PHOTOS[pk2]||[]).includes(x));
       if(pc&&ph){const h2=META.skins[pc];const g2=run.tier==='hard'||!!(h2&&h2.gold&&h2.art===ph);META.skins[pc]={art:ph,gold:g2};META.album[ph]=1;
         if(!h2||h2.art!==ph||(g2&&!h2.gold))run.evReward2={card:pc,gold:g2}}}
+    if(win&&run.rule){META.ruleWins=META.ruleWins||{};META.ruleWins[run.rule]=1;if(Object.keys(META.ruleWins).length>=5)ach('rule5')}
     if(win&&run.mode!=='daily'){META.wins++;ach('win1');if(run.mode!=='event'&&run.asc>=5)ach('asc5');if(run.mode!=='event'&&run.asc>=10)ach('asc10');if(run.deck.length<=8)ach('thin');
       if(run.mode!=='event'&&(run.asc||0)>=(META.ascOpen||0)&&META.ascOpen<10){META.ascOpen=(run.asc||0)+1;META.asc=META.ascOpen;run.ascUp=META.ascOpen}}
     const lv0=lvOf(META.xp);run.xpGain=run.floorsDone*10+run.stats.kills*2+(run.stats.vx||0)*5+(win?60:0)+(run.asc||0)*(win?15:3);
@@ -1827,7 +1860,7 @@ function showEnd(win,snap,spec){
     <div class="rew" style="background:linear-gradient(90deg,#ff6f9c55,#b07bff55),var(--panel)">⭐ 経験値 +${run.xpGain||0}　部員レベル ${lvOf(META.xp)}${lvOf(META.xp)<LV_MAX?`<small>（次まで ${xpFor(lvOf(META.xp)+1)-META.xp}）</small>`:''}${run.lvUp?`<br><b style="color:#ffe27a">レベルアップ！ Lv${run.lvUp}：${lvPerks(run.lvUp).join('・')}</b>`:''}</div>
     ${run.ascUp?`<div class="rew" style="background:#4a1d10">🔥 本気度${run.ascUp}が解放された！（${ASC[run.ascUp]}）</div>`:''}
     ${na.length?`<div class="stats"><b>今回の実績</b><br>${na.map(a=>`${a.ic} ${a.n}${a.un?`（技「${CARDS[a.un].n}」解放）`:''}`).join('<br>')}</div>`:''}
-    <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>おまけ目標 ${s.obj||0}回（×40${s.objBoss?'・鬼校長戦+300':''}）<br>やり直し ${run.retries}回</div>
+    <div class="stats">${run.asc?`本気度 ${run.asc}（スコア×${(1+.1*run.asc).toFixed(1)}）<br>`:''}${run.rule&&RULES[run.rule]?`校則 ${RULES[run.rule].ic}${RULES[run.rule].n}（スコア+${Math.round(RULES[run.rule].sc*100)}%）<br>`:''}最大連鎖 ${s.maxChain||0}<br>倒した敵 ${s.kills}　<br>穴に落とした ${s.falls}（×15）<br>同士討ち ${s.ff}（×25）<br>いちばん痛い衝突 ${s.maxColl}<br>おまけ目標 ${s.obj||0}回（×40${s.objBoss?'・鬼校長戦+300':''}）<br>やり直し ${run.retries}回</div>
     ${!win&&snap?`<button id="retry">この戦闘をやり直す</button>`:''}
     <button class="${!win&&snap?'sub':''}" id="again">最初から</button><button class="sub" id="tt">タイトルへ</button></div></div>`;
   if(win){sfx('win');confetti()}
@@ -1860,7 +1893,7 @@ function showSelect(mode,tier){
     const c=comboOf(S.m,S.s);const bar=$('#selbar');
     bar.innerHTML=S.m?`${c?`<div class="combo ${comboOpen(c)?'':'lk'}">🤝 組み合わせ「${c.n}」${comboOpen(c)?'：'+c.tx:`（2人とも絆${COMBO_BOND}で解放：${c.tx}）`}</div>`:''}
       <button id="gogo">${MEMBERS[S.m].n.slice(2)}${S.s?'＋'+MEMBERS[S.s].n.slice(2):''}で始める</button>`:'';
-    if($('#gogo'))$('#gogo').onclick=()=>{ac();sfx('win');newRun(S.m,mode,mode==='event'?SEL_TIER:undefined,S.s);showMap()}};
+    if($('#gogo'))$('#gogo').onclick=()=>{ac();sfx('win');newRun(S.m,mode,mode==='event'?SEL_TIER:undefined,S.s);if(mode==='full'&&rulesOpen())showRules();else showMap()}};
   document.querySelectorAll('.mem').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(!memberOK(k)){sfx('bad');return}
     ac();sfx('card');
     if(S.m===k){S.m=S.s;S.s=null}else if(S.s===k){S.s=null}else if(!S.m){S.m=k}else{S.s=k}

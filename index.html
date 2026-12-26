@@ -1052,7 +1052,7 @@ function startBattle(kind,spec){
   B.pl={uid:++uidc,pl:true,x:spec.pl.x,y:spec.pl.y,hp:run.hp,maxHp:run.maxHp,alive:true,face:0};
   B.units.push(B.pl);
   const f=curFloor();
-  for(const e of spec.ens)spawn(e.k,e.x,e.y,false,e.face);
+  B.scout=!!run.scout&&spec.kind!=='boss';for(const e of spec.ens)spawn(e.k,e.x,e.y,false,e.face);if(B.scout)run.scout=0;
   // 山札
   B.drawP=shuffle(run.deck.map(c=>({...c})));
   if(isPS('yuki'))B.drawP.push({id:'yochi',up:false,temp:1});
@@ -1060,14 +1060,14 @@ function startBattle(kind,spec){
   B.obj=spec.obj?Object.assign({},spec.obj):null;B.oFalls=0;B.oFF=0;B.oChain=0;B.oEnv=0;B.oCards=0;B.objOK=0;B.objNG=0;
   if(B.tut){const order=['tsuki','tsuki','kamae','fumikomi','kamae'];const rest=B.drawP.slice();B.drawP=[];
     for(const id of order){const i=rest.findIndex(c=>c.id===id);if(i>=0)B.drawP.push(rest.splice(i,1)[0])}B.drawP=rest.concat(B.drawP.reverse())}
-  buildBattleDom();
+  buildBattleDom();if(B.scout)setTimeout(()=>banner('敵は弱っている！'),400);
   for(const e of enemies())plan(e,true);
   startTurn(true);
 }
 function spawn(k,x,y,summoned,face=2){
   const d=EN[k],f=curFloor();
   const am=1+(A(1)&&d.elite?.2:0)+(A(2)&&!d.elite&&!d.boss?.1:0)+(A(7)&&d.boss?.2:0);
-  const hp=Math.max(1,Math.round(d.hp*(1+P['敵HPの階ごとの増加率']*f)*(summoned?.7:1)*am*(rule('glass')?.8:1)));
+  const hp=Math.max(1,Math.round(d.hp*(1+P['敵HPの階ごとの増加率']*f)*(summoned?.7:1)*am*(rule('glass')?.8:1)*(B&&B.scout&&!summoned?.75:1)));
   const u={uid:++uidc,k,def:d,x,y,hp,maxHp:hp,alive:true,face,intent:null,cyc:0};
   B.units.push(u);
   if(B.dom)mkUnitEl(u);
@@ -1814,10 +1814,29 @@ const EVENTS=[
   {t:'古い道場',d:'師範が言う。「技を一つ忘れなさい。身軽になる」',ops:[{l:'忘れる（カードを1枚選んで捨てる）',pick:1},{l:'断る',f:()=>{}}]},
   {t:'落ちていた財布',d:'道に財布が落ちている。',ops:[{l:'拾う（+40ゴールド）',f:()=>{run.gold+=40}},{l:'交番に届ける（最大HP+3、HP全快）',f:()=>{run.maxHp+=3;run.hp=run.maxHp}}]},
   {t:'力自慢の像',d:'岩を持ち上げる力士の像。台座に「押せ」と彫られている。',ops:[{l:'押してみる（HP−5・お守りをもらう）',ok:()=>run.hp>5,f:()=>{run.hp-=5;const r=rollRelic('normal');if(r){gainRelic(r);return`「${RELICS[r].n}」を手に入れた`}}},{l:'やめておく',f:()=>{}}]},
+  /* 12/26 追加：賭けと選択のある出来事 */
+  {t:'旧校舎の物音',d:'誰もいないはずの旧校舎から物音。強い鬼が住みついているらしい。',ops:[{l:'のぞきに行く（強敵と戦う・勝てばお守り）',ok:()=>run.hp>run.maxHp*.35,f:()=>{sfx('summon');startBattle('elite');return{wait:1}}},{l:'やめておく',f:()=>{}}]},
+  {t:'購買のくじ引き',d:'「1回25ゴールド！ 特賞は秘伝の技、1等はお守りだよ！」',ops:[{l:'引く（−25ゴールド）',ok:()=>run.gold>=25,f:()=>{run.gold-=25;const r=rand();
+      if(r<.3){const rs=Object.keys(CARDS).filter(k=>CARDS[k].r==='r'&&cardOK(k));const id=pick(rs);run.deck.push({id,up:false});return`特賞！「${CARDS[id].n}」を覚えた`}
+      if(r<.5){const k=rollRelic('normal');if(k){gainRelic(k);return`1等！「${RELICS[k].n}」をもらった`}}
+      if(r<.8){run.hp=Math.min(run.maxHp,run.hp+8);return'参加賞の焼きそばパン。HP+8'}
+      return'はずれ…。ティッシュをもらった'}},{l:'引かない',f:()=>{}}]},
+  {t:'保健室',d:'保健の先生「顔色が悪いわね。どうする？」',ops:[{l:'ベッドで休む（HP全快・最大HP−4）',ok:()=>run.maxHp>20,f:()=>{run.maxHp-=4;run.hp=run.maxHp;return'ぐっすり眠った。HP全快'}},{l:'絆創膏をもらう（HP+12）',f:()=>{run.hp=Math.min(run.maxHp,run.hp+12);return'HP+12'}}]},
+  {t:'居残り特訓',d:'夕方の体育館。もうひと汗かけば、技が身につきそうだ。',ops:[{l:'特訓する（HP−12・ランダムに2枚強化）',ok:()=>run.hp>12&&run.deck.some(c=>!c.up&&CARDS[c.id].r!=='x'),f:()=>{run.hp-=12;const cs=shuffle(run.deck.filter(c=>!c.up&&CARDS[c.id].r!=='x')).slice(0,2);cs.forEach(c=>c.up=true);return cs.map(c=>`「${cname(c)}」`).join('と')+'に強化'}},{l:'帰る',f:()=>{}}]},
+  {t:'相棒のノート',need:()=>!!PT(),d:()=>`${MEMBERS[PT()].n}が、技を書きためたノートを見せてくれた。`,ops:[{l:'技を教えてもらう（相棒の技を1枚）',ok:()=>MEMBERS[PT()].cards.some(cardOK),f:()=>{const id=pick(MEMBERS[PT()].cards.filter(cardOK));run.deck.push({id,up:false});return`「${CARDS[id].n}」を覚えた`}},
+      {l:'ノートを写させてもらう（好きなカード1枚を強化）',ok:()=>run.deck.some(c=>!c.up&&CARDS[c.id].r!=='x'),f:()=>{const go=()=>pickCard('強化するカード（タップで強化後を確認）',c=>!c.up&&CARDS[c.id].r!=='x',i=>upgradePreview(i,()=>showMap(),go));go();return{wait:1}}}]},
+  {t:'落とし物の山',d:'生徒会室の前に落とし物が山になっている。「持ち主不明。交換歓迎」の札。',ops:[{l:'お守りを交換する（1つ手放して、2つから1つ選ぶ）',ok:()=>run.relics.some(k=>k!=='mawashi')&&!!rollRelic(),f:()=>{
+      const own=run.relics.filter(k=>k!=='mawashi');modal(`<h3>手放すお守り</h3>${own.map(k=>`<button class="sub opt" data-k="${k}" style="display:flex;gap:8px;align-items:center">${rimg(k,32)}<div><b>${RELICS[k].n}</b>${kuseTag(k)}<br><small>${RELICS[k].tx}</small></div></button>`).join('')}<button onclick="closeModal()">やめる</button>`);
+      document.querySelectorAll('#modal .opt').forEach(b=>b.onclick=()=>{const k=b.dataset.k;closeModal();run.relics.splice(run.relics.indexOf(k),1);const l=[rollRelic('normal'),rollRelic('kuse')].filter(x=>x&&x!==k);if(!l.length){gainRelic(k);return showMap()}showRelicPick(l,showMap)});return{wait:1}}},{l:'通り過ぎる',f:()=>{}}]},
+  {t:'生徒会の監査',d:'ミオ「部費の使い道、見せてもらうわよ」',ops:[{l:'正直に見せる（カードを1枚捨てる・+20ゴールド）',f:()=>{pickCard('捨てるカード',()=>true,i=>{run.deck.splice(i,1);run.gold+=20;sfx('coin');showMap()});return{wait:1}}},{l:'ごまかす（+50ゴールド・「迷い」が1枚入る）',f:()=>{run.gold+=50;run.deck.push({id:'mayoi',up:false});return'+50ゴールド。…でも心に「迷い」が残った'}}]},
+  {t:'鬼の密偵',d:'物陰から小鬼がこちらをうかがっている。仲間に知らせに行くつもりだ。',ops:[{l:'あとをつける（次の戦闘、敵のHP−25%）',f:()=>{run.scout=1;return'敵の作戦が分かった。次の戦闘は敵が弱っている'}},{l:'追い払う（+20ゴールド）',f:()=>{run.gold+=20;return'小鬼は小銭を落として逃げた。+20ゴールド'}}]},
+  {t:'理科部の実験台',d:'ルル「新しい発明品、試してみない〜？ ちょっとだけ痛いかも〜」',ops:[{l:'試す（最大HP−4・クセのあるお守りをもらう）',ok:()=>!!rollRelic('kuse')&&run.maxHp>20,f:()=>{const k=rollRelic('kuse');run.maxHp-=4;run.hp=Math.min(run.hp,run.maxHp);gainRelic(k);return`「${RELICS[k].n}」をもらった（${RELICS[k].tx}）`}},{l:'断る',f:()=>{}}]},
+  {t:'古本屋の秘伝書',d:'商店街の古本屋。「押し出しの極意」という古い本がある。',ops:[{l:'買う（−40ゴールド・好きなカード1枚を強化）',ok:()=>run.gold>=40&&run.deck.some(c=>!c.up&&CARDS[c.id].r!=='x'),f:()=>{const go=()=>pickCard('強化するカード（タップで強化後を確認）',c=>!c.up&&CARDS[c.id].r!=='x',i=>upgradePreview(i,()=>{run.gold-=40;showMap()},go));go();return{wait:1}}},{l:'見るだけ',f:()=>{}}]},
 ];
 function showEvent(){B=null;
-  const ev=pick(EVENTS);
-  app.innerHTML=`<div class="scr">${hudHtml()}<div class="panel"><h2>❓ ${ev.t}</h2><p style="text-align:center">${ev.d}</p>
+  run.seenEv=run.seenEv||[];let pool=EVENTS.filter(e=>!run.seenEv.includes(e.t)&&(!e.need||e.need()));if(!pool.length)pool=EVENTS.filter(e=>!e.need||e.need());
+  const ev=pick(pool);run.seenEv.push(ev.t);const dtx=typeof ev.d==='function'?ev.d():ev.d;
+  app.innerHTML=`<div class="scr">${hudHtml()}<div class="panel"><h2>❓ ${ev.t}</h2><p style="text-align:center">${dtx}</p>
     ${ev.ops.map((o,i)=>`<button class="${i?'sub':''} opt" data-i="${i}" ${o.ok&&!o.ok()?'disabled':''}>${o.l}</button>`).join('')}<p id="evr" style="text-align:center;font-weight:800"></p></div></div><div id="modal"></div>`;
   hudBind();
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const o=ev.ops[+b.dataset.i];

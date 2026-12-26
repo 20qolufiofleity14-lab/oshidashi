@@ -2038,6 +2038,14 @@ function showTitle(){
   if($('#cont'))$('#cont').onclick=()=>{ac();run=saved;RNG=Math.random;showMap()};
   $('#how').onclick=()=>showHelp();
   $('#achb').onclick=()=>showAch();
+  if(!META.upd1226&&META.runs>0){META.upd1226=1;saveMeta();modal(`<h3>🆕 12/26 アップデート</h3><div class="howto" style="max-width:none;color:var(--fg);font-size:14px">
+    <p>🎯 <b>おまけ目標</b>：戦闘ごとに1つ。達成して勝つとゴールドや強化。</p>
+    <p>🟡 <b>押し先の予告</b>：カードを選ぶと、押した敵の行き先・落下・衝突が盤に出る。</p>
+    <p>📜 <b>今日の校則</b>：優勝後、挑戦のはじめに1つ選べる。困ることもあるけどスコアアップ。今日の放課後は日替わりで自動。</p>
+    <p>⚠ <b>クセのあるお守り</b> 10種：強いけど困ることもある。強敵のあとは2つから選べる。</p>
+    <p>❓ <b>出来事</b>が16種類に：くじ引き、旧校舎の強敵、お守り交換など。</p>
+    <p>🏭 <b>新しい舞台</b>：体育倉庫（ベルトコンベア）と旧校舎（崩れる床）。</p>
+    <p>🤚 <b>張り手の小鬼</b>：殴って2マス突き飛ばしてくる新しい敵。</p></div><button onclick="closeModal()">遊ぶ！</button>`)}
   if($('#am')){const upd=()=>{$('#av').textContent=META.asc;$('#ad').textContent=META.asc?'（'+ASC[META.asc]+' ほか）':'（ふつう）';saveMeta()};upd();
     $('#am').onclick=()=>{META.asc=Math.max(0,META.asc-1);upd()};$('#ap').onclick=()=>{META.asc=Math.min(META.ascOpen,META.asc+1);upd()}}
 }

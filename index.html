@@ -401,7 +401,11 @@ button.sub{text-shadow:0 1px 0 #0006}
 .unit.vx-knight .tok img{filter:grayscale(.6) brightness(.75) contrast(1.3)}
 .unit.vx-mage .tok img{filter:hue-rotate(180deg) saturate(1.4)}
 .unit.vx-oyabun .tok img{filter:sepia(.6) hue-rotate(5deg) saturate(2.2) brightness(1.1)}
-.unit.vx-boss .tok{border-color:#b07bff;box-shadow:0 0 0 3px #fff,0 0 22px 8px #b07bff,0 0 40px #ff6f9c}
+.unit/* 12/26 張り手の小鬼（小鬼の絵の色違い） */
+.tint-sumo .tok img{filter:hue-rotate(60deg) saturate(1.7) brightness(1.05)}
+.tint-sumo::after{content:"押";position:absolute;left:-4px;bottom:6px;background:#2f8a5a;color:#fff;font-size:10px;font-weight:900;border-radius:6px;padding:0 3px;border:1px solid #fff;z-index:3}
+.tile.dz-sh .dz{background:repeating-linear-gradient(135deg,rgba(220,30,30,.55) 0 6px,rgba(40,160,90,.45) 6px 12px);box-shadow:inset 0 0 0 2px #1f6a48}
+.vx-boss .tok{border-color:#b07bff;box-shadow:0 0 0 3px #fff,0 0 22px 8px #b07bff,0 0 40px #ff6f9c}
 .unit.vx-boss .tok img{filter:hue-rotate(250deg) saturate(1.6) contrast(1.1)}
 .unit.vx::after{content:"強";position:absolute;left:-4px;bottom:6px;background:linear-gradient(#ffe27a,#ff9a3d);color:#7a2533;font-size:10px;font-weight:900;border-radius:6px;padding:0 3px;border:1px solid #fff;z-index:3}
 .unit .stt{position:absolute;left:-4px;right:-4px;top:-14px;display:flex;justify-content:center;gap:2px;pointer-events:none;z-index:4}
@@ -886,6 +890,7 @@ const EN={
   bomber:{n:'爆弾小僧',ic:'💣',hp:7,mv:2,ai:'bomb',dmg:9,tr:'近づいて次の番に自爆。周り8マスを吹き飛ばす（仲間も巻き込む）'},
   knight:{n:'机盾の鬼',ic:'🛡️',hp:24,mv:1,ai:'melee',sh:'sweep',dmg:8,heavy:1,tr:'重い（1マスしか押せない・投げられない）。前の3マスを薙ぎ払う'},
   mage:{n:'お札の幽霊',ic:'🔮',hp:11,mv:1,ai:'mage',dmg:6,tr:'あなたの今いる場所に十字の雷を予約する。予約した場所は動かない'},
+  sumo:{n:'張り手の小鬼',ic:'🤚',hp:14,mv:2,ai:'melee',sh:'shove',dmg:4,img:'goblin',tint:'sumo',tr:'目の前の相手を張り手で2マス突き飛ばす。穴や、ほかの敵の攻撃マスへ押し込んでくる'},
   oyabun:{n:'鬼の親分',ic:'👺',hp:38,mv:2,ai:'melee',sh:'sweep',dmg:10,heavy:1,elite:1,tr:'重い。前の3マスを薙ぎ払う。倒せばお守り'},
   boss:{n:'鬼校長',ic:'👿',hp:80,mv:2,ai:'boss',dmg:11,heavy:1,boss:1,tr:'重い。薙ぎ払い→突進→薙ぎ払い→手下を呼ぶ、を繰り返す。穴に落ちても這い上がる'},
 };
@@ -1030,9 +1035,9 @@ function encounter(kind){
   const f=curFloor();
   if(kind==='boss')return['boss','goblin'];
   if(kind==='elite')return f<6?pick([['oyabun','archer'],['oyabun','goblin','bomber']]):pick([['oyabun','mage','archer'],['knight','oyabun','archer']]);
-  if(f<=2)return pick([['goblin','goblin'],['goblin','archer'],['bomber','goblin','goblin'],['archer','archer']]);
-  if(f<=5)return pick([['goblin','archer','goblin'],['knight','goblin'],['mage','goblin','goblin'],['bomber','bomber','archer'],['knight','archer']]);
-  return pick([['knight','archer','goblin'],['mage','knight','goblin'],['archer','archer','goblin','bomber'],['knight','mage','bomber'],['goblin','goblin','archer','mage']]);
+  if(f<=2)return pick([['goblin','goblin'],['goblin','archer'],['bomber','goblin','goblin'],['archer','archer']].concat(f>=2?[['sumo','goblin']]:[]));
+  if(f<=5)return pick([['goblin','archer','goblin'],['knight','goblin'],['mage','goblin','goblin'],['bomber','bomber','archer'],['knight','archer'],['sumo','archer','goblin'],['sumo','mage']]);
+  return pick([['knight','archer','goblin'],['mage','knight','goblin'],['archer','archer','goblin','bomber'],['knight','mage','bomber'],['goblin','goblin','archer','mage'],['sumo','sumo','archer'],['sumo','knight','mage']]);
 }
 function makeSpec(kind){
   if(kind!=='tut'&&A(8)&&kind==='battle'&&rand()<.35){const sp=_makeSpec(kind);if(sp.ens.length<4){const free=[];for(let y=0;y<3;y++)for(let x=0;x<N;x++)if(walk(sp.g[y][x])&&!sp.ens.some(e=>e.x===x&&e.y===y))free.push({x,y});if(free.length){const f=pick(free);sp.ens.push({k:'goblin',x:f.x,y:f.y,face:2})}}return withObj(sp)}
@@ -1097,7 +1102,7 @@ function lineFrom(x,y,d,stopPit){const r=[];let cx=x,cy=y;for(let i=0;i<N;i++){c
 function intentTiles(e){
   const it=e.intent;if(!it||!e.alive)return[];const f=e.face,x=e.x,y=e.y;
   switch(it.t){
-    case'front':return[[x+DX[f],y+DY[f]]].filter(okT);
+    case'front':case'shove':return[[x+DX[f],y+DY[f]]].filter(okT);
     case'sweep':{const fx=x+DX[f],fy=y+DY[f],l=(f+1)%4;return[[fx,fy],[fx+DX[l],fy+DY[l]],[fx-DX[l],fy-DY[l]]].filter(okT)}
     case'line':return lineFrom(x,y,f,false);
     case'abs':return it.tiles;
@@ -1115,6 +1120,7 @@ function dangerMap(){
       if(it.t==='charge'){o.cls='dz-ch';if(i===ts.length-1&&unitAt(x,y)){o.dmg+=it.dmg}o.who.push(e);return}
       if(it.t==='abs')o.cls=o.cls==='dg'&&o.dmg?'dg':'dz-abs';
       if(it.t==='bomb')o.cls='dz-bomb';
+      if(it.t==='shove'){o.cls='dz-sh';o.sh=e.face}
       o.dmg+=it.dmg;o.who.push(e)})});
   return m;
 }
@@ -1155,7 +1161,7 @@ function plan(e,first){
   const d=e.def,p=B.pl;e.face=faceTo(e,p);
   const dm=e.weak?Math.ceil(edmg(d)*.7):edmg(d);
   switch(d.ai){
-    case'melee':e.intent={t:d.sh,dmg:dm};break;
+    case'melee':e.intent=d.sh==='shove'?{t:'shove',dmg:dm,p:2}:{t:d.sh,dmg:dm};break;
     case'ranged':e.intent={t:'line',dmg:dm};break;
     case'bomb':e.intent=e.cyc>=1?{t:'bomb',dmg:dm}:{t:'fuse'};e.cyc++;break;
     case'mage':{const ts=[[p.x,p.y],[p.x+1,p.y],[p.x-1,p.y],[p.x,p.y+1],[p.x,p.y-1]].filter(okT);e.intent={t:'abs',dmg:dm,tiles:ts};break}
@@ -1167,9 +1173,9 @@ function plan(e,first){
   }
 }
 function intentLabel(e){const it=e.intent;if(!it)return'';
-  return{front:`⚔${it.dmg}`,sweep:`⚔${it.dmg}×3`,line:`➶${it.dmg}`,abs:`⚡${it.dmg}`,bomb:`💥${it.dmg}`,fuse:'…',charge:`突${it.dmg}`,summon:'呼'}[it.t]}
+  return{shove:`押${it.dmg}`,front:`⚔${it.dmg}`,sweep:`⚔${it.dmg}×3`,line:`➶${it.dmg}`,abs:`⚡${it.dmg}`,bomb:`💥${it.dmg}`,fuse:'…',charge:`突${it.dmg}`,summon:'呼'}[it.t]}
 function intentText(e){const it=e.intent;if(!it)return'';
-  return{front:`目の前を殴る（${it.dmg}）`,sweep:`前の3マスを薙ぎ払う（${it.dmg}）`,line:`まっすぐ射る（${it.dmg}）`,abs:`紫のマスに雷（${it.dmg}）`,
+  return{shove:`目の前を張り手で2マス突き飛ばす（${it.dmg}）。矢印の向きに飛ばされる`,front:`目の前を殴る（${it.dmg}）`,sweep:`前の3マスを薙ぎ払う（${it.dmg}）`,line:`まっすぐ射る（${it.dmg}）`,abs:`紫のマスに雷（${it.dmg}）`,
     bomb:`周り8マスで自爆（${it.dmg}）`,fuse:'導火線に火をつけている（次で自爆予告）',charge:`まっすぐ突進。ぶつかった相手に${it.dmg}＋1マス押す`,summon:'緑のマスに手下を呼ぶ'}[it.t]}
 
 /* ---------- ターン ---------- */
@@ -1255,7 +1261,7 @@ async function enemyAct(e){
     const vs=ts.map(([x,y])=>unitAt(x,y)).filter(Boolean);
     for(const v of vs)if(v!==e)await hit(v,it.dmg,e,{big:1});
     e.alive=false;removeEl(e,'die');B.acting=null;await sleep(gap);return}
-  for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o!==e)await hit(o,it.dmg,e)}
+  for(const [x,y] of ts){const o=unitAt(x,y);if(o&&o!==e){await hit(o,it.dmg,e);if(it.t==='shove'&&o.alive&&e.alive){praise('張り手!');await push(o,e.face,it.p||2)}if(B.dead)break}}
   await sleep(gap);B.acting=null;
 }
 
@@ -1526,7 +1532,7 @@ function buildTiles(){
 }
 function mkUnitEl(u){
   const el=document.createElement('div');
-  el.className='unit'+(u.pl?' pl':'')+(u.def&&u.def.boss?' boss':'')+(u.def&&u.def.elite?' elite':'')+(u.def&&u.def.vx?' vx vx-'+(u.def.img||u.k):'');
+  el.className='unit'+(u.pl?' pl':'')+(u.def&&u.def.tint?' tint-'+u.def.tint:'')+(u.def&&u.def.boss?' boss':'')+(u.def&&u.def.elite?' elite':'')+(u.def&&u.def.vx?' vx vx-'+(u.def.img||u.k):'');
   el.innerHTML=`${u.pl?'':'<div class="arw"></div>'}<div class="tok">${u.pl?`<img src="${FACE.akane.smile}" alt="">`:`<img src="img/e_${u.def.img||u.k}.webp" alt="${u.def.n}">`}</div><div class="hp"><i></i></div>${u.pl?'<div class="shd" style="display:none"></div>':'<div class="ord"></div><div class="it"></div>'}`;
   $('#units').appendChild(el);u.el=el;place(u);
 }
@@ -1615,9 +1621,9 @@ function render(){
   const focusTiles=B.focus&&B.focus.alive?intentTiles(B.focus).map(t=>t.join(',')):null;
   document.querySelectorAll('#tiles .tile').forEach(el=>{
     const x=+el.dataset.x,y=+el.dataset.y,k=x+','+y,o=dm[k];
-    el.classList.remove('dg','dz-abs','dz-bomb','dz-ch','dz-sum','rc','tg','dim');
+    el.classList.remove('dg','dz-abs','dz-bomb','dz-ch','dz-sum','dz-sh','rc','tg','dim');
     const dn=el.querySelector('.dn');dn.textContent='';
-    if(o){el.classList.add(o.cls==='dg'?'dg':o.cls);if(o.cls!=='dg')el.classList.add('dg');if(o.dmg)dn.textContent=o.dmg;
+    if(o){el.classList.add(o.cls==='dg'?'dg':o.cls);if(o.cls!=='dg')el.classList.add('dg');if(o.dmg)dn.textContent=o.dmg+(o.sh!=null?['↑','→','↓','←'][o.sh]:'');
       if(focusTiles&&!focusTiles.includes(k))el.classList.add('dim')}
     if(R.has(k)&&!unitAt(x,y))el.classList.add('rc');
     if(tg.some(t=>t.x===x&&t.y===y))el.classList.add('tg');
@@ -1719,6 +1725,7 @@ function showHelp(){modal(`<h3>遊び方</h3><div class="howto" style="max-width
   <p>⚠ <b>クセのあるお守り</b>は、強い代わりに困ることもある。強敵を倒すと、普通のお守りとクセのあるお守りから1つ選べる。</p>
   <p>🔗 押した敵が別の敵にぶつかると、その敵も1マス押される（ドミノ押し）。連鎖するとブロックやエネルギーがもらえる。</p>
   <p>🏫 階ごとに舞台が変わる：体育館は滑る床、体育倉庫はベルトコンベア（敵の番の終わりに矢印の向きへ1マス運ばれる）、図書室は崩れる本棚、旧校舎はひび割れた床（降りると穴になる）、理科室は薬品、屋上は盤の外へ落とせる。</p>
+  <p>🟩🟥 緑と赤のしま＝<b>張り手</b>。殴られたうえ、矢印の向きに2マス突き飛ばされる（穴に落ちると大ダメージ）。</p>
   <p>🟪 紫＝場所が固定の雷。🟧 オレンジ＝自爆の範囲。🟩 緑＝手下が出てくる所。</p>
   <p>敵をタップすると、性格と次の行動が見られる。</p></div>
   ${B&&B.dom?'<button class="sub" onclick="closeModal();giveUp()">あきらめる</button>':''}<button onclick="closeModal()">閉じる</button>`)}
